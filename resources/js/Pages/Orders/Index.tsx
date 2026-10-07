@@ -12,10 +12,15 @@ import {
     School,
     X,
     ChevronLeft,
-    ChevronRight
+    ChevronRight,
+    Pencil,
+    Trash2,
+    Eye,
 } from 'lucide-react';
 import { router, Link } from '@inertiajs/react';
 import { Order, Customer } from '@/types';
+import ReportEditModal from '@/Components/ReportEditModal';
+import OrderDetailModal from '@/Components/OrderDetailModal';
 
 interface OrdersProps {
     orders: {
@@ -38,6 +43,16 @@ export default function Orders({ orders, customers, filters }: OrdersProps) {
     const [search, setSearch] = useState(filters.search || '');
     const [status, setStatus] = useState(filters.status || '');
     const [customerId, setCustomerId] = useState(filters.customer_id || '');
+    const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+    const [selectedDetailOrder, setSelectedDetailOrder] = useState<Order | null>(null);
+
+    const handleDelete = (order: Order) => {
+        if (confirm(`Hapus data pesanan "${order.siplah_order_id}"? Data terkait di buku kas, laporan pajak, dan jurnal akuntansi akan dihapus.`)) {
+            router.delete(`/orders/${order.id}`, {
+                preserveScroll: true,
+            });
+        }
+    };
 
     // Disbursement Modal State
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -115,9 +130,18 @@ export default function Orders({ orders, customers, filters }: OrdersProps) {
                             type="text"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Cari ID Pesanan SIPLah atau nama sekolah..."
-                            className="block w-full rounded-xl border border-slate-700 bg-slate-950/60 pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                            placeholder="Cari ID Pesanan SIPLah, nama sekolah, atau nama komoditas barang..."
+                            className="block w-full rounded-xl border border-slate-700 bg-slate-950/60 pl-10 pr-8 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
                         />
+                        {search && (
+                            <button
+                                type="button"
+                                onClick={() => setSearch('')}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs"
+                            >
+                                ×
+                            </button>
+                        )}
                     </div>
 
                     <div>
@@ -179,16 +203,16 @@ export default function Orders({ orders, customers, filters }: OrdersProps) {
                     <table className="w-full text-left text-xs">
                         <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
                             <tr>
-                                <th className="pb-3">No Pesanan</th>
-                                <th className="pb-3">Tanggal Pesan</th>
-                                <th className="pb-3">Sekolah</th>
-                                <th className="pb-3 text-right">Bruto (Rp)</th>
-                                <th className="pb-3 text-right">Modal / HPP</th>
-                                <th className="pb-3 text-right">Laba Kotor</th>
-                                <th className="pb-3 text-right">Pajak (PPh+PPN)</th>
-                                <th className="pb-3 text-right">Net Cair</th>
-                                <th className="pb-3 text-center">Status</th>
-                                <th className="pb-3 text-center">Aksi</th>
+                                <th className="px-4 py-3 min-w-[130px]">No Pesanan</th>
+                                <th className="px-4 py-3 min-w-[110px] whitespace-nowrap">Tanggal Pesan</th>
+                                <th className="px-4 py-3 min-w-[180px]">Sekolah</th>
+                                <th className="px-4 py-3 text-right min-w-[120px] whitespace-nowrap">Bruto (Rp)</th>
+                                <th className="px-4 py-3 text-right min-w-[120px] whitespace-nowrap">Modal / HPP</th>
+                                <th className="px-4 py-3 text-right min-w-[120px] whitespace-nowrap">Laba Kotor</th>
+                                <th className="px-4 py-3 text-right min-w-[110px] whitespace-nowrap">Pajak</th>
+                                <th className="px-4 py-3 text-right min-w-[120px] whitespace-nowrap">Net Cair</th>
+                                <th className="px-4 py-3 text-center min-w-[110px] whitespace-nowrap">Status</th>
+                                <th className="px-4 py-3 text-center min-w-[130px] whitespace-nowrap">Aksi</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/60 font-sans">
@@ -202,34 +226,44 @@ export default function Orders({ orders, customers, filters }: OrdersProps) {
 
                                 return (
                                     <tr key={order.id} className="hover:bg-slate-800/30 transition-colors">
-                                        <td className="py-3 font-mono font-semibold text-indigo-300">
-                                            {order.siplah_order_id}
+                                        <td className="px-4 py-3.5 font-mono font-semibold text-indigo-300 whitespace-nowrap">
+                                            <div className="flex items-center gap-1.5">
+                                                <span>{order.siplah_order_id}</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedDetailOrder(order)}
+                                                    className="p-1 rounded-md bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-white border border-indigo-500/20 transition-all shadow-sm"
+                                                    title="Lihat Rincian Barang"
+                                                >
+                                                    <Eye className="w-3 h-3" />
+                                                </button>
+                                            </div>
                                         </td>
-                                        <td className="py-3 text-slate-300 font-mono">
+                                        <td className="px-4 py-3.5 text-slate-300 font-mono whitespace-nowrap">
                                             {order.order_date as string}
                                         </td>
-                                        <td className="py-3 font-medium text-white max-w-[180px] truncate">
+                                        <td className="px-4 py-3.5 font-medium text-white max-w-[180px] truncate">
                                             {order.customer?.name}
                                         </td>
-                                        <td className="py-3 text-right font-mono font-semibold text-white">
+                                        <td className="px-4 py-3.5 text-right font-mono font-semibold text-white whitespace-nowrap">
                                             {formatRp(order.total_bruto)}
                                         </td>
-                                        <td className="py-3 text-right font-mono text-rose-400">
+                                        <td className="px-4 py-3.5 text-right font-mono text-rose-400 whitespace-nowrap">
                                             {formatRp(order.total_cost)}
                                         </td>
-                                        <td className="py-3 text-right font-mono font-semibold text-emerald-400">
+                                        <td className="px-4 py-3.5 text-right font-mono font-semibold text-emerald-400 whitespace-nowrap">
                                             {formatRp(order.gross_profit)}
-                                            <span className="block text-[10px] text-slate-400">
+                                            <span className="block text-[10px] text-slate-400 font-mono">
                                                 {order.margin_percentage}%
                                             </span>
                                         </td>
-                                        <td className="py-3 text-right font-mono text-amber-400 text-[11px]">
+                                        <td className="px-4 py-3.5 text-right font-mono text-amber-400 text-[11px] whitespace-nowrap">
                                             {formatRp(totTax)}
                                         </td>
-                                        <td className="py-3 text-right font-mono font-bold text-sky-400">
+                                        <td className="px-4 py-3.5 text-right font-mono font-bold text-sky-400 whitespace-nowrap">
                                             {formatRp(netExpected)}
                                         </td>
-                                        <td className="py-3 text-center">
+                                        <td className="px-4 py-3.5 text-center whitespace-nowrap">
                                             <span
                                                 className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-semibold ${
                                                     order.status === 'selesai'
@@ -246,20 +280,33 @@ export default function Orders({ orders, customers, filters }: OrdersProps) {
                                                     : 'Diproses'}
                                             </span>
                                         </td>
-                                        <td className="py-3 text-center">
-                                            {order.status !== 'selesai' ? (
+                                        <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                                            <div className="flex items-center justify-center gap-1.5">
+                                                {order.status !== 'selesai' && (
+                                                    <button
+                                                        onClick={() => handleOpenDisburseModal(order)}
+                                                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600 hover:text-white px-2 py-1 text-[11px] font-semibold border border-emerald-500/30 transition-all shadow-sm"
+                                                        title="Tandai Pencairan Dana BJB"
+                                                    >
+                                                        <CreditCard className="w-3 h-3" />
+                                                        <span>Cair</span>
+                                                    </button>
+                                                )}
                                                 <button
-                                                    onClick={() => handleOpenDisburseModal(order)}
-                                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600 hover:text-white px-2.5 py-1 text-[11px] font-semibold border border-emerald-500/30 transition-all"
+                                                    onClick={() => setEditingOrder(order)}
+                                                    title="Edit Data Pesanan"
+                                                    className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-all shadow-sm"
                                                 >
-                                                    <CreditCard className="w-3 h-3" />
-                                                    <span>Tandai Cair</span>
+                                                    <Pencil className="w-3.5 h-3.5" />
                                                 </button>
-                                            ) : (
-                                                <span className="text-[10px] text-slate-400 font-mono">
-                                                    {order.disbursement_date ? `Cair: ${order.disbursement_date}` : 'Lunas'}
-                                                </span>
-                                            )}
+                                                <button
+                                                    onClick={() => handleDelete(order)}
+                                                    title="Hapus Pesanan"
+                                                    className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition-all shadow-sm"
+                                                >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 );
@@ -396,6 +443,25 @@ export default function Orders({ orders, customers, filters }: OrdersProps) {
                     </div>
                 </div>
             )}
+
+            <ReportEditModal
+                isOpen={!!editingOrder}
+                onClose={() => setEditingOrder(null)}
+                order={editingOrder}
+                customers={customers}
+            />
+
+            <OrderDetailModal
+                isOpen={!!selectedDetailOrder}
+                onClose={() => setSelectedDetailOrder(null)}
+                order={selectedDetailOrder}
+                customers={customers}
+                onUpdated={(updated) => {
+                    if (selectedDetailOrder && selectedDetailOrder.id === updated.id) {
+                        setSelectedDetailOrder({ ...selectedDetailOrder, ...updated });
+                    }
+                }}
+            />
         </AppLayout>
     );
 }

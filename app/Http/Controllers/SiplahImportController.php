@@ -6,6 +6,7 @@ use App\Models\ImportLog;
 use App\Services\SiplahParserService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -38,7 +39,7 @@ class SiplahImportController extends Controller
 
         $file = $request->file('file');
         $tempPath = $file->storeAs('temp_uploads', 'preview_'.uniqid().'.'.$file->getClientOriginalExtension());
-        $fullPath = storage_path('app/'.$tempPath);
+        $fullPath = Storage::disk('local')->path($tempPath);
 
         try {
             $previewResult = $this->parserService->preview($fullPath);
@@ -66,9 +67,9 @@ class SiplahImportController extends Controller
         if ($request->hasFile('file')) {
             $file = $request->file('file');
             $tempPath = $file->storeAs('temp_uploads', 'import_'.uniqid().'.'.$file->getClientOriginalExtension());
-            $fullPath = storage_path('app/'.$tempPath);
+            $fullPath = Storage::disk('local')->path($tempPath);
         } elseif ($request->filled('temp_file')) {
-            $fullPath = storage_path('app/'.$request->input('temp_file'));
+            $fullPath = Storage::disk('local')->path($request->input('temp_file'));
         } else {
             return back()->with('error', 'Tidak ada file yang dipilih untuk diimpor.');
         }
@@ -111,10 +112,10 @@ class SiplahImportController extends Controller
         $sheet->fromArray($headers, null, 'A1');
 
         $sampleData = [
-            [1, '2026-02-15', '2026-03-02', 'Buku Paket Siswa Tematik Semester 2', 4500000, 3600000, 4500000, 900000, 495000, 67500, 3500, 25000, 'SDN 01 Sukajadi Bandung', 'CV Tihani Mafaza'],
-            [2, '2026-02-20', '2026-03-10', 'Pengadaan Kertas HVS A4 75gr & Tinta Printer', 2800000, 2240000, 2800000, 560000, 308000, 42000, 3500, 20000, 'SMPN 03 Bandung', 'CV Tihani Mafaza'],
-            [3, '2026-03-05', '2026-03-22', 'Meja & Kursi Siswa Kayu Jati Set (10 Unit)', 8500000, 6800000, 8500000, 1700000, 935000, 127500, 5000, 35000, 'SDN 12 Babakan Ciparay', 'CV Tihani Mafaza'],
-            [4, '2026-03-18', '', 'Proyektor Epson EB-E500 + Layar Tripod', 6200000, 5200000, 6200000, 1000000, 682000, 93000, 3500, 30000, 'SMP Mandiri Bandung', 'CV Tihani Mafaza'],
+            [1, '2026-02-15', '2026-03-02', 'Buku Paket Siswa Tematik Semester 2', 4500000, 3600000, 4500000, 900000, 495000, 22500, 3500, 25000, 'SDN 01 Sukajadi Bandung', 'CV Tihani Mafaza'],
+            [2, '2026-02-20', '2026-03-10', 'Pengadaan Kertas HVS A4 75gr & Tinta Printer', 2800000, 2240000, 2800000, 560000, 308000, 14000, 3500, 20000, 'SMPN 03 Bandung', 'CV Tihani Mafaza'],
+            [3, '2026-03-05', '2026-03-22', 'Meja & Kursi Siswa Kayu Jati Set (10 Unit)', 8500000, 6800000, 8500000, 1700000, 935000, 42500, 5000, 35000, 'SDN 12 Babakan Ciparay', 'CV Tihani Mafaza'],
+            [4, '2026-03-18', '', 'Proyektor Epson EB-E500 + Layar Tripod', 6200000, 5200000, 6200000, 1000000, 682000, 31000, 3500, 30000, 'SMP Mandiri Bandung', 'CV Tihani Mafaza'],
         ];
         $sheet->fromArray($sampleData, null, 'A2');
 

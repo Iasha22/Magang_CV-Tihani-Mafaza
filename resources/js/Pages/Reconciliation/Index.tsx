@@ -10,7 +10,8 @@ import {
     Edit3,
     X,
     FileSpreadsheet,
-    HelpCircle
+    HelpCircle,
+    Search
 } from 'lucide-react';
 import { router } from '@inertiajs/react';
 
@@ -41,12 +42,14 @@ interface ReconciliationProps {
         records: ReconRecord[];
     };
     filters: {
+        search?: string;
         start_date?: string;
         end_date?: string;
     };
 }
 
 export default function Reconciliation({ reconciliationData, filters }: ReconciliationProps) {
+    const [search, setSearch] = useState(filters.search || '');
     const [startDate, setStartDate] = useState(filters.start_date || '');
     const [endDate, setEndDate] = useState(filters.end_date || '');
 
@@ -69,6 +72,7 @@ export default function Reconciliation({ reconciliationData, filters }: Reconcil
     const handleFilter = (e: React.FormEvent) => {
         e.preventDefault();
         router.get('/reconciliation', {
+            search: search || undefined,
             start_date: startDate || undefined,
             end_date: endDate || undefined,
         }, { preserveState: true });
@@ -144,7 +148,30 @@ export default function Reconciliation({ reconciliationData, filters }: Reconcil
 
             {/* Filter Bar */}
             <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 backdrop-blur-xl">
-                <form onSubmit={handleFilter} className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <form onSubmit={handleFilter} className="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
+                    <div className="sm:col-span-2">
+                        <label className="block text-slate-400 mb-1">Cari Pesanan / Sekolah</label>
+                        <div className="relative">
+                            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Cari ID SIPLah atau nama sekolah..."
+                                className="w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-8 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                            />
+                            {search && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearch('')}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs"
+                                >
+                                    ×
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
                     <div>
                         <label className="block text-slate-400 mb-1">Tanggal Mulai</label>
                         <input
@@ -171,7 +198,7 @@ export default function Reconciliation({ reconciliationData, filters }: Reconcil
                             className="w-full rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500 transition-all flex items-center justify-center gap-1.5"
                         >
                             <Filter className="w-3.5 h-3.5" />
-                            <span>Terapkan Filter</span>
+                            <span>Filter</span>
                         </button>
                     </div>
                 </form>

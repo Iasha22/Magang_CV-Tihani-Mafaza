@@ -23,20 +23,20 @@ class TaxCalculationTest extends TestCase
         $this->assertEquals(0.0, $pph22);
     }
 
-    public function test_pph22_calculated_at_1_point_5_percent_with_npwp(): void
+    public function test_pph22_calculated_at_0_point_5_percent_with_npwp(): void
     {
-        // Transaksi Rp 4.500.000 -> 1.5% = Rp 67.500
+        // Transaksi Rp 4.500.000 -> 0.5% = Rp 22.500
         $bruto = 4500000;
         $pph22 = $this->taxService->calculatePPh22($bruto, hasNpwp: true);
-        $this->assertEquals(67500.0, $pph22);
+        $this->assertEquals(22500.0, $pph22);
     }
 
-    public function test_pph22_calculated_at_3_percent_without_npwp(): void
+    public function test_pph22_calculated_at_1_percent_without_npwp(): void
     {
-        // Transaksi Rp 4.500.000 tanpa NPWP -> 3.0% = Rp 135.000
+        // Transaksi Rp 4.500.000 tanpa NPWP -> 1.0% = Rp 45.000
         $bruto = 4500000;
         $pph22 = $this->taxService->calculatePPh22($bruto, hasNpwp: false);
-        $this->assertEquals(135000.0, $pph22);
+        $this->assertEquals(45000.0, $pph22);
     }
 
     public function test_ppn_calculated_at_11_percent(): void
@@ -61,9 +61,9 @@ class TaxCalculationTest extends TestCase
 
     public function test_net_disbursement_calculation(): void
     {
-        // Bruto: 4.500.000, PPh 22: 67.500, PPN: 495.000, Admin: 25.000, VA: 3.500
-        // Net = 4.500.000 - 591.000 = 3.909.000
-        $net = $this->taxService->calculateNetDisbursement(4500000, 67500, 495000, 25000, 3500);
-        $this->assertEquals(3909000.0, $net);
+        // Bruto: 4.500.000, PPh: 22.500, PPN: 495.000, Admin: 25.000, VA: 3.500
+        // Net = 4.500.000 - 546.000 = 3.954.000
+        $net = $this->taxService->calculateNetDisbursement(4500000, 22500, 495000, 25000, 3500);
+        $this->assertEquals(3954000.0, $net);
     }
 }

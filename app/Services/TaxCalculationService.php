@@ -5,19 +5,19 @@ namespace App\Services;
 class TaxCalculationService
 {
     /**
-     * Threshold nilai pengadaan belanja BOS untuk pemotongan PPh 22 (Rp 2.000.000)
+     * Threshold nilai pengadaan belanja BOS untuk pemotongan PPh 22 umum (Rp 2.000.000)
      */
     public const PPH22_THRESHOLD = 2000000;
 
     /**
-     * Tarif PPh 22 standar untuk rekanan ber-NPWP (1.5%)
+     * Tarif PPh rekanan UMKM / SIPLah ber-NPWP (0.5%)
      */
-    public const PPH22_RATE_WITH_NPWP = 0.015;
+    public const PPH22_RATE_WITH_NPWP = 0.005;
 
     /**
-     * Tarif PPh 22 untuk rekanan tanpa NPWP (3.0%)
+     * Tarif PPh rekanan tanpa NPWP (1.0%)
      */
-    public const PPH22_RATE_WITHOUT_NPWP = 0.03;
+    public const PPH22_RATE_WITHOUT_NPWP = 0.01;
 
     /**
      * Tarif PPN standar (11%)
@@ -25,21 +25,23 @@ class TaxCalculationService
     public const PPN_RATE = 0.11;
 
     /**
-     * Hitung PPh Pasal 22
+     * Hitung PPh (Tarif 0.5% untuk rekanan UMKM CV Tihani Mafaza)
      *
-     * @param  float  $bruto  Nilai transaksi bruto (sebelum PPN)
+     * @param  float  $bruto  Nilai transaksi bruto
      * @param  bool  $hasNpwp  Apakah rekanan memiliki NPWP
-     * @param  bool  $forceThreshold  Apakah memeriksa batas threshold Rp 2.000.000
+     * @param  bool  $forceThreshold  Apakah memeriksa batas threshold Rp 2.000.000 (default false untuk PPh UMKM)
+     * @param  float|null  $ppn  Nilai PPN jika diketahui (DPP = Bruto - PPN)
      */
-    public function calculatePPh22(float $bruto, bool $hasNpwp = true, bool $forceThreshold = true): float
+    public function calculatePPh22(float $bruto, bool $hasNpwp = true, bool $forceThreshold = false, ?float $ppn = null): float
     {
         if ($forceThreshold && $bruto < self::PPH22_THRESHOLD) {
             return 0.0;
         }
 
         $rate = $hasNpwp ? self::PPH22_RATE_WITH_NPWP : self::PPH22_RATE_WITHOUT_NPWP;
+        $dpp = $ppn !== null && $ppn > 0 ? max(0, $bruto - $ppn) : $bruto;
 
-        return round($bruto * $rate, 2);
+        return round($dpp * $rate, 2);
     }
 
     /**
@@ -96,8 +98,8 @@ class TaxCalculationService
      */
     public function calculateAll(float $bruto, float $belanjaModal, bool $hasNpwp = true, float $adminFee = 0.0, float $vaFee = 0.0): array
     {
-        $pph22 = $this->calculatePPh22($bruto, $hasNpwp);
         $ppn = $this->calculatePPN($bruto);
+        $pph22 = $this->calculatePPh22($bruto, $hasNpwp, false, $ppn);
         $netDisbursement = $this->calculateNetDisbursement($bruto, $pph22, $ppn, $adminFee, $vaFee);
         $grossProfit = $this->calculateGrossProfit($bruto, $belanjaModal);
         $marginPercentage = $this->calculateMarginPercentage($grossProfit, $bruto);

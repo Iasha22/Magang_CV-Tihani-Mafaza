@@ -14,7 +14,9 @@ import {
     Coins,
     Building,
     Check,
-    Layers
+    Layers,
+    Search,
+    X,
 } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
@@ -75,6 +77,8 @@ export default function Import({ importLogs }: ImportProps) {
     const [previewData, setPreviewData] = useState<PreviewResult | null>(null);
     const [tempFile, setTempFile] = useState<string | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [searchPreview, setSearchPreview] = useState('');
+    const [searchHistory, setSearchHistory] = useState('');
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -145,10 +149,34 @@ export default function Import({ importLogs }: ImportProps) {
         setPreviewData(null);
         setTempFile(null);
         setErrorMsg(null);
+        setSearchPreview('');
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
         }
     };
+
+    const filteredPreviewRows = previewData
+        ? previewData.rows.filter((row) => {
+              if (!searchPreview.trim()) return true;
+              const q = searchPreview.toLowerCase();
+              return (
+                  row.siplah_order_id?.toLowerCase().includes(q) ||
+                  row.school_name?.toLowerCase().includes(q) ||
+                  row.item_description?.toLowerCase().includes(q) ||
+                  row.category?.toLowerCase().includes(q)
+              );
+          })
+        : [];
+
+    const filteredLogs = importLogs.filter((log) => {
+        if (!searchHistory.trim()) return true;
+        const q = searchHistory.toLowerCase();
+        return (
+            log.filename?.toLowerCase().includes(q) ||
+            (log.notes && log.notes.toLowerCase().includes(q)) ||
+            (log.user?.name && log.user.name.toLowerCase().includes(q))
+        );
+    });
 
     return (
         <AppLayout
@@ -168,7 +196,7 @@ export default function Import({ importLogs }: ImportProps) {
                             Transformasi Data Manual ke Pembukuan Otomatis
                         </h3>
                         <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                            Menggantikan proses input manual 6 lembar kerja Excel yang memakan waktu 4-6 jam menjadi kurang dari 30 detik. Sistem mengekstrak data pesanan, sekolah, belanja modal (HPP), serta menghitung otomatis potongan pajak PPh Pasal 22 (1.5%) dan PPN (11%).
+                            Menggantikan proses input manual 6 lembar kerja Excel yang memakan waktu 4-6 jam menjadi kurang dari 30 detik. Sistem mengekstrak data pesanan, sekolah, belanja modal (HPP), serta menghitung otomatis potongan pajak PPh (0.5%) dan PPN (11%).
                         </p>
                     </div>
 
@@ -290,7 +318,7 @@ export default function Import({ importLogs }: ImportProps) {
 
                     {/* Preview Table Card */}
                     <div className="rounded-3xl border border-slate-800 bg-slate-900/70 p-6 backdrop-blur-xl space-y-4">
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
                             <div>
                                 <div className="flex items-center gap-2">
                                     <span className="h-2 w-2 rounded-full bg-emerald-400"></span>
@@ -303,7 +331,26 @@ export default function Import({ importLogs }: ImportProps) {
                                 </p>
                             </div>
 
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-3">
+                                <div className="relative w-full sm:w-64">
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                                    <input
+                                        type="text"
+                                        value={searchPreview}
+                                        onChange={(e) => setSearchPreview(e.target.value)}
+                                        placeholder="Cari ID, sekolah, barang..."
+                                        className="w-full rounded-xl border border-slate-700 bg-slate-950/60 pl-8 pr-8 py-1.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                                    />
+                                    {searchPreview && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearchPreview('')}
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                        >
+                                            <X className="w-3.5 h-3.5" />
+                                        </button>
+                                    )}
+                                </div>
                                 <button
                                     onClick={handleReset}
                                     disabled={commitLoading}
@@ -349,68 +396,76 @@ export default function Import({ importLogs }: ImportProps) {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-800/60 font-sans">
-                                    {previewData.rows.map((row) => (
-                                        <tr
-                                            key={row.row_number}
-                                            className={`hover:bg-slate-800/30 transition-colors ${
-                                                !row.is_valid ? 'bg-rose-500/5' : ''
-                                            }`}
-                                        >
-                                            <td className="py-3 text-center text-slate-400 font-mono">
-                                                {row.row_number}
-                                            </td>
-                                            <td className="py-3 font-mono font-semibold text-indigo-300">
-                                                {row.siplah_order_id}
-                                            </td>
-                                            <td className="py-3 text-slate-300">
-                                                <span>{row.order_date}</span>
-                                                {row.disbursement_date && (
-                                                    <span className="block text-[10px] text-emerald-400">
-                                                        Cair: {row.disbursement_date}
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td className="py-3 font-medium text-white max-w-[160px] truncate">
-                                                {row.school_name}
-                                            </td>
-                                            <td className="py-3 text-slate-300 max-w-[180px] truncate">
-                                                {row.item_description}
-                                                <span className="block text-[10px] text-indigo-400">
-                                                    [{row.category}]
-                                                </span>
-                                            </td>
-                                            <td className="py-3 text-right font-mono font-semibold text-white">
-                                                {formatRp(row.bruto)}
-                                            </td>
-                                            <td className="py-3 text-right font-mono text-rose-400">
-                                                {formatRp(row.belanja_modal)}
-                                            </td>
-                                            <td className="py-3 text-right font-mono text-amber-400 text-[11px]">
-                                                {formatRp(row.pph22)}
-                                            </td>
-                                            <td className="py-3 text-right font-mono text-sky-400 text-[11px]">
-                                                {formatRp(row.ppn)}
-                                            </td>
-                                            <td className="py-3 text-right font-mono font-bold text-emerald-400">
-                                                {formatRp(row.net_disbursement)}
-                                            </td>
-                                            <td className="py-3 text-center">
-                                                {row.is_duplicate ? (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                                                        Perbarui
-                                                    </span>
-                                                ) : row.is_valid ? (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                                                        Siap
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                                                        Error
-                                                    </span>
-                                                )}
+                                    {filteredPreviewRows.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={11} className="py-8 text-center text-xs text-slate-400">
+                                                Tidak ada baris pratinjau yang cocok dengan kata kunci "{searchPreview}".
                                             </td>
                                         </tr>
-                                    ))}
+                                    ) : (
+                                        filteredPreviewRows.map((row) => (
+                                            <tr
+                                                key={row.row_number}
+                                                className={`hover:bg-slate-800/30 transition-colors ${
+                                                    !row.is_valid ? 'bg-rose-500/5' : ''
+                                                }`}
+                                            >
+                                                <td className="py-3 text-center text-slate-400 font-mono">
+                                                    {row.row_number}
+                                                </td>
+                                                <td className="py-3 font-mono font-semibold text-indigo-300">
+                                                    {row.siplah_order_id}
+                                                </td>
+                                                <td className="py-3 text-slate-300">
+                                                    <span>{row.order_date}</span>
+                                                    {row.disbursement_date && (
+                                                        <span className="block text-[10px] text-emerald-400">
+                                                            Cair: {row.disbursement_date}
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="py-3 font-medium text-white max-w-[160px] truncate">
+                                                    {row.school_name}
+                                                </td>
+                                                <td className="py-3 text-slate-300 max-w-[180px] truncate">
+                                                    {row.item_description}
+                                                    <span className="block text-[10px] text-indigo-400">
+                                                        [{row.category}]
+                                                    </span>
+                                                </td>
+                                                <td className="py-3 text-right font-mono font-semibold text-white">
+                                                    {formatRp(row.bruto)}
+                                                </td>
+                                                <td className="py-3 text-right font-mono text-rose-400">
+                                                    {formatRp(row.belanja_modal)}
+                                                </td>
+                                                <td className="py-3 text-right font-mono text-amber-400 text-[11px]">
+                                                    {formatRp(row.pph22)}
+                                                </td>
+                                                <td className="py-3 text-right font-mono text-sky-400 text-[11px]">
+                                                    {formatRp(row.ppn)}
+                                                </td>
+                                                <td className="py-3 text-right font-mono font-bold text-emerald-400">
+                                                    {formatRp(row.net_disbursement)}
+                                                </td>
+                                                <td className="py-3 text-center">
+                                                    {row.is_duplicate ? (
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                                            Perbarui
+                                                        </span>
+                                                    ) : row.is_valid ? (
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                                            Siap
+                                                        </span>
+                                                    ) : (
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                                                            Error
+                                                        </span>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
                                 </tbody>
                             </table>
                         </div>
@@ -420,19 +475,44 @@ export default function Import({ importLogs }: ImportProps) {
 
             {/* Import History Table */}
             <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur-xl">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
                     <div>
                         <h4 className="text-base font-bold text-white">Riwayat Impor File Terakhir</h4>
                         <p className="text-xs text-slate-400">Audit trail sinkronisasi file ke sistem pembukuan</p>
                     </div>
-                    <span className="text-xs font-mono text-slate-400">
-                        Total {importLogs.length} Berkas
-                    </span>
+                    <div className="flex items-center gap-3 w-full sm:w-auto">
+                        <div className="relative w-full sm:w-60">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                            <input
+                                type="text"
+                                value={searchHistory}
+                                onChange={(e) => setSearchHistory(e.target.value)}
+                                placeholder="Cari nama berkas, catatan..."
+                                className="w-full rounded-xl border border-slate-700 bg-slate-950/60 pl-8 pr-8 py-1.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                            />
+                            {searchHistory && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchHistory('')}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                >
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
+                            )}
+                        </div>
+                        <span className="text-xs font-mono text-slate-400 shrink-0">
+                            {filteredLogs.length} / {importLogs.length} Berkas
+                        </span>
+                    </div>
                 </div>
 
                 {importLogs.length === 0 ? (
                     <div className="text-center py-8 text-xs text-slate-400">
                         Belum ada riwayat impor file. Silakan unggah file SIPLah di atas.
+                    </div>
+                ) : filteredLogs.length === 0 ? (
+                    <div className="text-center py-8 text-xs text-slate-400">
+                        Tidak ada riwayat impor yang sesuai dengan kata kunci "{searchHistory}".
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
@@ -448,7 +528,7 @@ export default function Import({ importLogs }: ImportProps) {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-800/60 font-sans">
-                                {importLogs.map((log) => (
+                                {filteredLogs.map((log) => (
                                     <tr key={log.id} className="hover:bg-slate-800/30 transition-colors">
                                         <td className="py-3 font-mono font-medium text-white flex items-center gap-2">
                                             <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />

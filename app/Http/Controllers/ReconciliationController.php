@@ -19,7 +19,7 @@ class ReconciliationController extends Controller
 
     public function index(Request $request): Response
     {
-        $filters = $request->only(['start_date', 'end_date']);
+        $filters = $request->only(['search', 'start_date', 'end_date']);
         $reconciliationData = $this->reportService->getReconciliationReport($filters);
 
         return Inertia::render('Reconciliation/Index', [

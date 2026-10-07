@@ -18,7 +18,7 @@ class ReportController extends Controller
 
     public function sales(Request $request): Response
     {
-        $filters = $request->only(['start_date', 'end_date', 'customer_id', 'status', 'category']);
+        $filters = $request->only(['search', 'start_date', 'end_date', 'customer_id', 'status', 'category']);
         $reportData = $this->reportService->getSalesReport($filters);
         $customers = Customer::orderBy('name')->get(['id', 'name']);
 
@@ -31,33 +31,39 @@ class ReportController extends Controller
 
     public function margin(Request $request): Response
     {
-        $filters = $request->only(['start_date', 'end_date', 'category']);
+        $filters = $request->only(['search', 'start_date', 'end_date', 'category']);
         $reportData = $this->reportService->getMarginReport($filters);
+        $customers = Customer::orderBy('name')->get(['id', 'name']);
 
         return Inertia::render('Reports/MarginReport', [
             'reportData' => $reportData,
+            'customers' => $customers,
             'filters' => $filters,
         ]);
     }
 
     public function cashFlow(Request $request): Response
     {
-        $filters = $request->only(['start_date', 'end_date']);
+        $filters = $request->only(['search', 'start_date', 'end_date']);
         $reportData = $this->reportService->getCashFlowReport($filters);
+        $customers = Customer::orderBy('name')->get(['id', 'name']);
 
         return Inertia::render('Reports/CashFlowReport', [
             'reportData' => $reportData,
+            'customers' => $customers,
             'filters' => $filters,
         ]);
     }
 
     public function tax(Request $request): Response
     {
-        $filters = $request->only(['start_date', 'end_date']);
+        $filters = $request->only(['search', 'start_date', 'end_date']);
         $reportData = $this->reportService->getTaxReport($filters);
+        $customers = Customer::orderBy('name')->get(['id', 'name']);
 
         return Inertia::render('Reports/TaxReport', [
             'reportData' => $reportData,
+            'customers' => $customers,
             'filters' => $filters,
         ]);
     }

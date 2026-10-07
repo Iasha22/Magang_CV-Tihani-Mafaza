@@ -93,7 +93,7 @@ class ProductController extends Controller
             'products' => $products,
             'metrics' => $metrics,
             'categories' => $categories,
-            'filters' => $request->only(['search', 'category', 'stock_status', 'sort']),
+            'filters' => (object) $request->only(['search', 'category', 'stock_status', 'sort']),
         ]);
     }
 

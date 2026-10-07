@@ -56,13 +56,13 @@ export default function KpiCard({
     const scheme = colorMap[color] || colorMap.indigo;
 
     return (
-        <div className={`group relative rounded-2xl border p-5 sm:p-6 transition-all duration-300 bg-slate-900/80 backdrop-blur-xl border-slate-800 ${scheme.glow} hover:shadow-xl hover:shadow-indigo-500/5`}>
+        <div className={`group relative rounded-2xl border p-4 sm:p-5 transition-all duration-300 bg-slate-900/80 backdrop-blur-xl border-slate-800 ${scheme.glow} hover:shadow-xl hover:shadow-indigo-500/5 flex flex-col justify-between`}>
             <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">{title}</p>
-                    <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-white font-mono truncate">{value}</h3>
+                <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5 leading-snug">{title}</p>
+                    <h3 className="text-lg sm:text-xl xl:text-2xl font-extrabold tracking-tight text-white font-mono leading-tight">{value}</h3>
                 </div>
-                <div className={`p-3 rounded-xl shrink-0 ${scheme.iconBg}`}>
+                <div className={`p-2.5 sm:p-3 rounded-xl shrink-0 ${scheme.iconBg}`}>
                     <Icon className="w-5 h-5" />
                 </div>
             </div>

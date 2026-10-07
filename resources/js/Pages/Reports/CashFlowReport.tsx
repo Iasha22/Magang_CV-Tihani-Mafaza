@@ -10,9 +10,16 @@ import {
     Coins,
     CheckCircle2,
     Clock,
-    Scale
+    Scale,
+    Pencil,
+    Trash2,
+    Eye,
+    Search,
 } from 'lucide-react';
 import { router } from '@inertiajs/react';
+import { Customer } from '@/types';
+import ReportEditModal from '@/Components/ReportEditModal';
+import OrderDetailModal from '@/Components/OrderDetailModal';
 
 interface CashFlowRow {
     order_id: number;
@@ -20,6 +27,7 @@ interface CashFlowRow {
     order_date: string;
     disbursement_date?: string;
     school_name: string;
+    items?: any[];
     bruto: number;
     belanja_modal: number;
     pph22: number;
@@ -43,15 +51,28 @@ interface CashFlowReportProps {
         };
         rows: CashFlowRow[];
     };
+    customers?: Customer[];
     filters: {
+        search?: string;
         start_date?: string;
         end_date?: string;
     };
 }
 
-export default function CashFlowReport({ reportData, filters }: CashFlowReportProps) {
+export default function CashFlowReport({ reportData, customers = [], filters }: CashFlowReportProps) {
+    const [search, setSearch] = useState(filters.search || '');
     const [startDate, setStartDate] = useState(filters.start_date || '');
     const [endDate, setEndDate] = useState(filters.end_date || '');
+    const [editingOrder, setEditingOrder] = useState<any>(null);
+    const [selectedDetailOrder, setSelectedDetailOrder] = useState<any>(null);
+
+    const handleDelete = (row: CashFlowRow) => {
+        if (confirm(`Hapus data transaksi pesanan "${row.siplah_order_id}"? Data terkait di buku kas dan jurnal akan disesuaikan.`)) {
+            router.delete(`/orders/${row.order_id}`, {
+                preserveScroll: true,
+            });
+        }
+    };
 
     const formatRp = (val: number) => {
         return new Intl.NumberFormat('id-ID', {
@@ -64,6 +85,7 @@ export default function CashFlowReport({ reportData, filters }: CashFlowReportPr
     const handleFilter = (e: React.FormEvent) => {
         e.preventDefault();
         router.get('/reports/cash-flow', {
+            search: search || undefined,
             start_date: startDate || undefined,
             end_date: endDate || undefined,
         }, { preserveState: true });
@@ -72,6 +94,7 @@ export default function CashFlowReport({ reportData, filters }: CashFlowReportPr
     const getExportUrl = (format: 'excel' | 'pdf') => {
         const params = new URLSearchParams({
             type: 'cash_flow',
+            search: search,
             start_date: startDate,
             end_date: endDate,
         });
@@ -85,7 +108,30 @@ export default function CashFlowReport({ reportData, filters }: CashFlowReportPr
         >
             {/* Filter Bar */}
             <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 backdrop-blur-xl">
-                <form onSubmit={handleFilter} className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <form onSubmit={handleFilter} className="grid grid-cols-1 sm:grid-cols-5 gap-3 text-xs">
+                    <div className="sm:col-span-2">
+                        <label className="block text-slate-400 mb-1">Cari Transaksi / Komoditas</label>
+                        <div className="relative">
+                            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Cari ID SIPLah, sekolah, komoditas..."
+                                className="w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-8 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                            />
+                            {search && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearch('')}
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs"
+                                >
+                                    ×
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
                     <div>
                         <label className="block text-slate-400 mb-1">Tanggal Mulai</label>
                         <input
@@ -112,7 +158,7 @@ export default function CashFlowReport({ reportData, filters }: CashFlowReportPr
                             className="w-full rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500 transition-all flex items-center justify-center gap-1.5"
                         >
                             <Filter className="w-3.5 h-3.5" />
-                            <span>Terapkan Filter</span>
+                            <span>Filter</span>
                         </button>
                     </div>
                 </form>
@@ -158,7 +204,7 @@ export default function CashFlowReport({ reportData, filters }: CashFlowReportPr
                 <span className="text-slate-400">Total Potongan Selama Periode:</span>
                 <div className="flex items-center gap-6">
                     <div>
-                        <span className="text-slate-400 block text-[10px]">PPh 22 (1.5%):</span>
+                        <span className="text-slate-400 block text-[10px]">PPh (0.5%):</span>
                         <span className="font-mono font-bold text-amber-400">
                             {formatRp(reportData.summary.total_pph22)}
                         </span>
@@ -207,56 +253,76 @@ export default function CashFlowReport({ reportData, filters }: CashFlowReportPr
 
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-xs">
-                        <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                        <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-950/40">
                             <tr>
-                                <th className="pb-3">No Pesanan</th>
-                                <th className="pb-3">Tgl Pesan / Cair</th>
-                                <th className="pb-3">Sekolah</th>
-                                <th className="pb-3 text-right">Nilai Bruto</th>
-                                <th className="pb-3 text-right">Belanja Modal</th>
-                                <th className="pb-3 text-right">PPh 22</th>
-                                <th className="pb-3 text-right">PPN</th>
-                                <th className="pb-3 text-right">Biaya Admin/VA</th>
-                                <th className="pb-3 text-right">Net Cair Diterima</th>
-                                <th className="pb-3 text-center">Status Kas</th>
+                                <th className="px-4 py-3 min-w-[130px]">No Pesanan</th>
+                                <th className="px-4 py-3 min-w-[130px]">Tgl Pesan / Cair</th>
+                                <th className="px-4 py-3 min-w-[180px]">Sekolah</th>
+                                <th className="px-4 py-3 text-right min-w-[125px]">Nilai Bruto</th>
+                                <th className="px-4 py-3 text-right min-w-[125px]">Belanja Modal</th>
+                                <th className="px-4 py-3 text-right min-w-[110px]">PPh 22</th>
+                                <th className="px-4 py-3 text-right min-w-[110px]">PPN</th>
+                                <th className="px-4 py-3 text-right min-w-[115px]">Biaya Admin/VA</th>
+                                <th className="px-4 py-3 text-right min-w-[130px]">Net Cair Diterima</th>
+                                <th className="px-4 py-3 text-center min-w-[110px]">Status Kas</th>
+                                <th className="px-4 py-3 text-center min-w-[90px]">Aksi</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/60 font-sans">
                             {reportData.rows.map((row) => (
                                 <tr key={row.order_id} className="hover:bg-slate-800/30 transition-colors">
-                                    <td className="py-3 font-mono font-semibold text-indigo-300">
-                                        {row.siplah_order_id}
+                                    <td className="px-4 py-3.5 font-mono font-semibold text-indigo-300 whitespace-nowrap">
+                                        <div className="flex items-center gap-1.5">
+                                            <span>{row.siplah_order_id}</span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedDetailOrder({
+                                                    id: row.order_id,
+                                                    siplah_order_id: row.siplah_order_id,
+                                                    order_date: row.order_date,
+                                                    school_name: row.school_name,
+                                                    total_bruto: row.bruto,
+                                                    total_cost: row.belanja_modal,
+                                                    status: row.is_cair ? 'selesai' : 'menunggu_pencairan',
+                                                    items: row.items,
+                                                })}
+                                                className="p-1 rounded-md bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 hover:text-white border border-indigo-500/20 transition-all shadow-sm"
+                                                title="Lihat Rincian Barang"
+                                            >
+                                                <Eye className="w-3 h-3" />
+                                            </button>
+                                        </div>
                                     </td>
-                                    <td className="py-3 text-slate-300 font-mono">
+                                    <td className="px-4 py-3.5 text-slate-300 font-mono whitespace-nowrap">
                                         <span>{row.order_date}</span>
                                         {row.disbursement_date && (
-                                            <span className="block text-[10px] text-emerald-400">
+                                            <span className="block text-[10px] text-emerald-400 whitespace-nowrap">
                                                 Cair: {row.disbursement_date}
                                             </span>
                                         )}
                                     </td>
-                                    <td className="py-3 font-medium text-white max-w-[170px] truncate">
+                                    <td className="px-4 py-3.5 font-medium text-white max-w-[180px] truncate">
                                         {row.school_name}
                                     </td>
-                                    <td className="py-3 text-right font-mono font-semibold text-white">
+                                    <td className="px-4 py-3.5 text-right font-mono font-semibold text-white whitespace-nowrap">
                                         {formatRp(row.bruto)}
                                     </td>
-                                    <td className="py-3 text-right font-mono text-rose-400">
+                                    <td className="px-4 py-3.5 text-right font-mono text-rose-400 whitespace-nowrap">
                                         {formatRp(row.belanja_modal)}
                                     </td>
-                                    <td className="py-3 text-right font-mono text-amber-400 text-[11px]">
+                                    <td className="px-4 py-3.5 text-right font-mono text-amber-400 text-[11px] whitespace-nowrap">
                                         {formatRp(row.pph22)}
                                     </td>
-                                    <td className="py-3 text-right font-mono text-sky-400 text-[11px]">
+                                    <td className="px-4 py-3.5 text-right font-mono text-sky-400 text-[11px] whitespace-nowrap">
                                         {formatRp(row.ppn)}
                                     </td>
-                                    <td className="py-3 text-right font-mono text-slate-300 text-[11px]">
+                                    <td className="px-4 py-3.5 text-right font-mono text-slate-300 text-[11px] whitespace-nowrap">
                                         {formatRp(row.fees)}
                                     </td>
-                                    <td className="py-3 text-right font-mono font-bold text-emerald-400">
+                                    <td className="px-4 py-3.5 text-right font-mono font-bold text-emerald-400 whitespace-nowrap">
                                         {formatRp(row.is_cair ? row.actual_cair : row.net_expected)}
                                     </td>
-                                    <td className="py-3 text-center">
+                                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
                                         <span
                                             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${row.is_cair
                                                     ? 'bg-emerald-500/15 text-emerald-300'
@@ -266,12 +332,57 @@ export default function CashFlowReport({ reportData, filters }: CashFlowReportPr
                                             {row.is_cair ? 'Cair (BJB)' : 'Piutang'}
                                         </span>
                                     </td>
+                                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                                        <div className="flex items-center justify-center gap-1.5">
+                                            <button
+                                                onClick={() => setEditingOrder({
+                                                    id: row.order_id,
+                                                    siplah_order_id: row.siplah_order_id,
+                                                    order_date: row.order_date,
+                                                    school_name: row.school_name,
+                                                    total_bruto: row.bruto,
+                                                    total_cost: row.belanja_modal,
+                                                    status: row.is_cair ? 'selesai' : 'menunggu_pencairan',
+                                                })}
+                                                title="Edit Transaksi Kas"
+                                                className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition-all shadow-sm"
+                                            >
+                                                <Pencil className="w-3.5 h-3.5" />
+                                            </button>
+                                            <button
+                                                onClick={() => handleDelete(row)}
+                                                title="Hapus Transaksi"
+                                                className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition-all shadow-sm"
+                                            >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
             </div>
+
+            <ReportEditModal
+                isOpen={!!editingOrder}
+                onClose={() => setEditingOrder(null)}
+                order={editingOrder}
+                customers={customers}
+            />
+
+            <OrderDetailModal
+                isOpen={!!selectedDetailOrder}
+                onClose={() => setSelectedDetailOrder(null)}
+                order={selectedDetailOrder}
+                customers={customers}
+                onUpdated={(updated) => {
+                    if (selectedDetailOrder && selectedDetailOrder.id === updated.id) {
+                        setSelectedDetailOrder({ ...selectedDetailOrder, ...updated });
+                    }
+                }}
+            />
         </AppLayout>
     );
 }

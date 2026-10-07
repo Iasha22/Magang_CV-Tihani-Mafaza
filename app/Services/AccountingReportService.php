@@ -39,6 +39,14 @@ class AccountingReportService
                 $q->where('category', $filters['category']);
             });
         }
+        if (! empty($filters['search'])) {
+            $search = $filters['search'];
+            $query->where(function ($q) use ($search) {
+                $q->where('siplah_order_id', 'like', "%{$search}%")
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('items', fn ($it) => $it->where('product_name', 'like', "%{$search}%"));
+            });
+        }
 
         $orders = $query->orderBy('order_date', 'desc')->get();
 
@@ -75,13 +83,21 @@ class AccountingReportService
         // Group by product category
         $categoryBreakdown = [];
         $itemsQuery = OrderItem::with('order');
-        if (! empty($filters['start_date']) || ! empty($filters['end_date'])) {
+        if (! empty($filters['start_date']) || ! empty($filters['end_date']) || ! empty($filters['search'])) {
             $itemsQuery->whereHas('order', function ($q) use ($filters) {
                 if (! empty($filters['start_date'])) {
                     $q->whereDate('order_date', '>=', $filters['start_date']);
                 }
                 if (! empty($filters['end_date'])) {
                     $q->whereDate('order_date', '<=', $filters['end_date']);
+                }
+                if (! empty($filters['search'])) {
+                    $search = $filters['search'];
+                    $q->where(function ($sq) use ($search) {
+                        $sq->where('siplah_order_id', 'like', "%{$search}%")
+                            ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+                            ->orWhereHas('items', fn ($it) => $it->where('product_name', 'like', "%{$search}%"));
+                    });
                 }
             });
         }
@@ -121,13 +137,21 @@ class AccountingReportService
      */
     public function getCashFlowReport(array $filters = []): array
     {
-        $ordersQuery = Order::with(['customer', 'transaction', 'disbursement']);
+        $ordersQuery = Order::with(['customer', 'items', 'transaction', 'disbursement']);
 
         if (! empty($filters['start_date'])) {
             $ordersQuery->whereDate('order_date', '>=', $filters['start_date']);
         }
         if (! empty($filters['end_date'])) {
             $ordersQuery->whereDate('order_date', '<=', $filters['end_date']);
+        }
+        if (! empty($filters['search'])) {
+            $search = $filters['search'];
+            $ordersQuery->where(function ($q) use ($search) {
+                $q->where('siplah_order_id', 'like', "%{$search}%")
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('items', fn ($it) => $it->where('product_name', 'like', "%{$search}%"));
+            });
         }
 
         $orders = $ordersQuery->get();
@@ -173,6 +197,7 @@ class AccountingReportService
                 'order_date' => $order->order_date->format('Y-m-d'),
                 'disbursement_date' => $order->disbursement_date ? $order->disbursement_date->format('Y-m-d') : null,
                 'school_name' => $order->customer?->name,
+                'items' => $order->items,
                 'bruto' => $bruto,
                 'belanja_modal' => $modal,
                 'pph22' => $pph,
@@ -206,13 +231,21 @@ class AccountingReportService
      */
     public function getTaxReport(array $filters = []): array
     {
-        $txQuery = Transaction::with(['order.customer']);
+        $txQuery = Transaction::with(['order.customer', 'order.items']);
 
         if (! empty($filters['start_date'])) {
             $txQuery->whereDate('transaction_date', '>=', $filters['start_date']);
         }
         if (! empty($filters['end_date'])) {
             $txQuery->whereDate('transaction_date', '<=', $filters['end_date']);
+        }
+        if (! empty($filters['search'])) {
+            $search = $filters['search'];
+            $txQuery->whereHas('order', function ($q) use ($search) {
+                $q->where('siplah_order_id', 'like', "%{$search}%")
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('items', fn ($it) => $it->where('product_name', 'like', "%{$search}%"));
+            });
         }
 
         $transactions = $txQuery->orderBy('transaction_date', 'desc')->get();
@@ -262,6 +295,14 @@ class AccountingReportService
         }
         if (! empty($filters['end_date'])) {
             $ordersQuery->whereDate('order_date', '<=', $filters['end_date']);
+        }
+        if (! empty($filters['search'])) {
+            $search = $filters['search'];
+            $ordersQuery->where(function ($q) use ($search) {
+                $q->where('siplah_order_id', 'like', "%{$search}%")
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%"))
+                    ->orWhereHas('items', fn ($it) => $it->where('product_name', 'like', "%{$search}%"));
+            });
         }
 
         $orders = $ordersQuery->get();
@@ -366,7 +407,7 @@ class AccountingReportService
                 $rowIdx++;
             }
         } elseif ($type === 'tax') {
-            $headers = ['No', 'No Pesanan SIPLah', 'Tanggal', 'Sekolah / Pembeli', 'Dasar Pengenaan Pajak (Rp)', 'PPh Pasal 22 (1.5%)', 'PPN (11%)', 'Total Pajak Dipotong'];
+            $headers = ['No', 'No Pesanan SIPLah', 'Tanggal', 'Sekolah / Pembeli', 'Dasar Pengenaan Pajak (Rp)', 'PPh Final (0.5%)', 'PPN (11%)', 'Total Pajak Dipotong'];
             $sheet->fromArray($headers, null, "A{$rowIdx}");
             $this->styleHeaderRow($sheet, "A{$rowIdx}:H{$rowIdx}");
             $rowIdx++;

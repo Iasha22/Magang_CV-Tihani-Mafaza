@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import AppLayout from '@/Layouts/AppLayout';
 import KpiCard from '@/Components/KpiCard';
 import {
@@ -15,7 +15,9 @@ import {
     CheckCircle2,
     Calendar,
     ChevronRight,
-    Wallet
+    Wallet,
+    Search,
+    X,
 } from 'lucide-react';
 import { Link } from '@inertiajs/react';
 import { DashboardMetrics, Order } from '@/types';
@@ -81,6 +83,8 @@ export default function Dashboard({
     categoryDistribution,
     recentOrders,
 }: DashboardProps) {
+    const [orderSearch, setOrderSearch] = useState('');
+
     const formatRp = (val: number) => {
         return new Intl.NumberFormat('id-ID', {
             style: 'currency',
@@ -257,7 +261,7 @@ export default function Dashboard({
 
                 <div className="flex items-center gap-6 text-sm">
                     <div>
-                        <span className="text-xs text-slate-400 block">PPh Pasal 22 (1.5%)</span>
+                        <span className="text-xs text-slate-400 block">PPh Final (0.5%)</span>
                         <span className="font-bold font-mono text-amber-400">{formatRp(metrics.totalPph22)}</span>
                     </div>
                     <div className="h-8 w-px bg-slate-800" />
@@ -359,69 +363,115 @@ export default function Dashboard({
 
                 {/* Recent Orders Table */}
                 <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-6 backdrop-blur-xl">
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
                         <div>
                             <h3 className="text-base font-bold text-white">Pesanan SIPLah Terbaru</h3>
                             <p className="text-xs text-slate-400">Status pencairan dana BOS dan transaksi terkini</p>
                         </div>
-                        <Link
-                            href="/orders"
-                            className="inline-flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300"
-                        >
-                            <span>Kelola Pesanan</span>
-                            <ChevronRight className="w-3.5 h-3.5" />
-                        </Link>
+                        <div className="flex items-center gap-3 w-full sm:w-auto">
+                            <div className="relative w-full sm:w-56">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                                <input
+                                    type="text"
+                                    value={orderSearch}
+                                    onChange={(e) => setOrderSearch(e.target.value)}
+                                    placeholder="Cari pesanan, sekolah..."
+                                    className="w-full rounded-xl border border-slate-700 bg-slate-950/60 pl-8 pr-8 py-1.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+                                />
+                                {orderSearch && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setOrderSearch('')}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
+                            </div>
+                            <Link
+                                href="/orders"
+                                className="inline-flex items-center gap-1.5 text-xs text-indigo-400 hover:text-indigo-300 shrink-0"
+                            >
+                                <span>Kelola Pesanan</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                            </Link>
+                        </div>
                     </div>
 
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
-                            <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                            <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-950/40">
                                 <tr>
-                                    <th className="pb-3">No Pesanan</th>
-                                    <th className="pb-3">Sekolah</th>
-                                    <th className="pb-3 text-right">Nilai Bruto</th>
-                                    <th className="pb-3 text-right">Net Cair</th>
-                                    <th className="pb-3 text-center">Status</th>
+                                    <th className="px-4 py-3 min-w-[130px]">No Pesanan</th>
+                                    <th className="px-4 py-3 min-w-[160px]">Sekolah</th>
+                                    <th className="px-4 py-3 text-right min-w-[120px]">Nilai Bruto</th>
+                                    <th className="px-4 py-3 text-right min-w-[120px]">Net Cair</th>
+                                    <th className="px-4 py-3 text-center min-w-[110px]">Status</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-800/60">
-                                {recentOrders.map((order) => (
-                                    <tr key={order.id} className="hover:bg-slate-800/40 transition-colors">
-                                        <td className="py-3 font-mono font-semibold text-indigo-300">
-                                            {order.siplah_order_id}
-                                            <span className="block text-[10px] text-slate-400 font-sans">
-                                                {order.order_date as string}
-                                            </span>
-                                        </td>
-                                        <td className="py-3">
-                                            <p className="font-semibold text-white">{order.customer?.name}</p>
-                                        </td>
-                                        <td className="py-3 text-right font-mono font-medium text-slate-200">
-                                            {formatRp(order.total_bruto)}
-                                        </td>
-                                        <td className="py-3 text-right font-mono font-bold text-emerald-400">
-                                            {order.transaction
-                                                ? formatRp(order.transaction.net_disbursement)
-                                                : formatRp(order.total_bruto)}
-                                        </td>
-                                        <td className="py-3 text-center">
-                                            <span
-                                                className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-semibold ${order.status === 'selesai'
-                                                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                                    : order.status === 'menunggu_pencairan'
-                                                        ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                                                        : 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
-                                                    }`}
-                                            >
-                                                {order.status === 'selesai'
-                                                    ? 'Cair / Selesai'
-                                                    : order.status === 'menunggu_pencairan'
-                                                        ? 'Menunggu Cair'
-                                                        : 'Diproses'}
-                                            </span>
+                                {recentOrders
+                                    .filter((order) => {
+                                        if (!orderSearch.trim()) return true;
+                                        const q = orderSearch.toLowerCase();
+                                        return (
+                                            order.siplah_order_id?.toLowerCase().includes(q) ||
+                                            (order.customer?.name && order.customer.name.toLowerCase().includes(q)) ||
+                                            order.status?.toLowerCase().includes(q)
+                                        );
+                                    })
+                                    .map((order) => (
+                                        <tr key={order.id} className="hover:bg-slate-800/40 transition-colors">
+                                            <td className="px-4 py-3.5 font-mono font-semibold text-indigo-300 whitespace-nowrap">
+                                                {order.siplah_order_id}
+                                                <span className="block text-[10px] text-slate-400 font-sans whitespace-nowrap">
+                                                    {order.order_date as string}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3.5">
+                                                <p className="font-semibold text-white truncate max-w-[200px]">{order.customer?.name}</p>
+                                            </td>
+                                            <td className="px-4 py-3.5 text-right font-mono font-medium text-slate-200 whitespace-nowrap">
+                                                {formatRp(order.total_bruto)}
+                                            </td>
+                                            <td className="px-4 py-3.5 text-right font-mono font-bold text-emerald-400 whitespace-nowrap">
+                                                {order.transaction
+                                                    ? formatRp(order.transaction.net_disbursement)
+                                                    : formatRp(order.total_bruto)}
+                                            </td>
+                                            <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                                                <span
+                                                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-semibold ${order.status === 'selesai'
+                                                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                                        : order.status === 'menunggu_pencairan'
+                                                            ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                                            : 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30'
+                                                        }`}
+                                                >
+                                                    {order.status === 'selesai'
+                                                        ? 'Cair / Selesai'
+                                                        : order.status === 'menunggu_pencairan'
+                                                            ? 'Menunggu Cair'
+                                                            : 'Diproses'}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                {recentOrders.filter((order) => {
+                                    if (!orderSearch.trim()) return true;
+                                    const q = orderSearch.toLowerCase();
+                                    return (
+                                        order.siplah_order_id?.toLowerCase().includes(q) ||
+                                        (order.customer?.name && order.customer.name.toLowerCase().includes(q)) ||
+                                        order.status?.toLowerCase().includes(q)
+                                    );
+                                }).length === 0 && (
+                                    <tr>
+                                        <td colSpan={5} className="py-8 text-center text-xs text-slate-400">
+                                            Tidak ada pesanan yang sesuai dengan kata kunci "{orderSearch}".
                                         </td>
                                     </tr>
-                                ))}
+                                )}
                             </tbody>
                         </table>
                     </div>

@@ -99,7 +99,7 @@ class SiplahParserService
                     $customer = Customer::firstOrCreate(
                         ['name' => trim($data['school_name'])],
                         [
-                            'address' => 'Bandung, Jawa Barat',
+                            'address' => ! empty($data['city']) ? trim($data['city']) : 'Bandung, Jawa Barat',
                             'contact_person' => 'Bendahara BOS',
                         ]
                     );
@@ -117,12 +117,15 @@ class SiplahParserService
                     );
 
                     // 3. Create or update Order
+                    $isCompleted = ! empty($data['disbursement_date']) ||
+                        in_array(strtolower($data['status'] ?? ''), ['selesai', 'pembayaran diteruskan']);
+
                     $order = Order::updateOrCreate(
                         ['siplah_order_id' => $data['siplah_order_id']],
                         [
                             'order_date' => $data['order_date'],
                             'customer_id' => $customer->id,
-                            'status' => ! empty($data['disbursement_date']) ? 'selesai' : 'menunggu_pencairan',
+                            'status' => $isCompleted ? 'selesai' : 'menunggu_pencairan',
                             'total_bruto' => $data['bruto'],
                             'total_cost' => $data['belanja_modal'],
                             'gross_profit' => $data['gross_profit'],
@@ -155,7 +158,7 @@ class SiplahParserService
                         ['order_id' => $order->id],
                         [
                             'transaction_date' => $data['order_date'],
-                            'invoice_number' => 'INV-'.$order->siplah_order_id,
+                            'invoice_number' => ! empty($data['invoice_number']) ? $data['invoice_number'] : ('INV-'.$order->siplah_order_id),
                             'bruto' => $data['bruto'],
                             'tax_pph22' => $data['pph22'],
                             'tax_ppn' => $data['ppn'],
@@ -167,14 +170,14 @@ class SiplahParserService
                     );
 
                     // 6. Payment Disbursement
-                    if (! empty($data['disbursement_date'])) {
+                    if (! empty($data['disbursement_date']) || $isCompleted) {
                         PaymentDisbursement::updateOrCreate(
                             ['order_id' => $order->id],
                             [
-                                'disbursement_date' => $data['disbursement_date'],
+                                'disbursement_date' => $data['disbursement_date'] ?? $data['order_date'],
                                 'amount' => $data['net_disbursement'],
                                 'bank_name' => 'BJB (Rekening CV Tihani Mafaza)',
-                                'reference_number' => 'CAIR-'.$order->siplah_order_id,
+                                'reference_number' => ! empty($data['invoice_number']) ? $data['invoice_number'] : ('CAIR-'.$order->siplah_order_id),
                                 'status' => 'cair',
                                 'notes' => 'Pencairan dana BOS via SIPLah',
                             ]
@@ -275,18 +278,31 @@ class SiplahParserService
             }
 
             $orderDateVal = $this->getColumnValue($row, $headerMap, ['tgl pesanan', 'tgl pesan', 'tanggal pesanan', 'tanggal', 'order date']);
-            $disbursementDateVal = $this->getColumnValue($row, $headerMap, ['tgl pencairan', 'tanggal pencairan', 'tgl cair', 'disbursement date']);
+            $disbursementDateVal = $this->getColumnValue($row, $headerMap, ['tanggal penerusan dana', 'tgl penerusan dana', 'penerusan dana', 'tgl pencairan', 'tanggal pencairan', 'tgl cair', 'disbursement date']);
             $description = $this->getColumnValue($row, $headerMap, ['uraian', 'uraian barang', 'nama barang', 'deskripsi', 'item', 'produk']);
-            $school = $this->getColumnValue($row, $headerMap, ['sekolah', 'nama sekolah', 'customer', 'instansi']);
+            $school = $this->getColumnValue($row, $headerMap, ['nama sekolah', 'sekolah', 'customer', 'instansi']);
+            $city = $this->getColumnValue($row, $headerMap, ['kota tujuan', 'kota', 'kabupaten', 'alamat']);
             $category = $this->getColumnValue($row, $headerMap, ['kategori', 'category']);
-            $siplahId = $this->getColumnValue($row, $headerMap, ['no', 'no pesanan', 'nomor pesanan', 'id pesanan', 'order id']);
+            $siplahId = $this->getColumnValue($row, $headerMap, ['nomor pesanan', 'no pesanan', 'id pesanan', 'order id', 'no']);
+            $statusVal = $this->getColumnValue($row, $headerMap, ['status', 'status pesanan']);
+            $invoiceVal = $this->getColumnValue($row, $headerMap, ['nomor invoice', 'no invoice', 'invoice']);
 
-            $bruto = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['bruto', 'harga jual', 'total', 'nilai pesanan']));
+            $bruto = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['nilai pesanan', 'bruto', 'harga jual', 'total', 'jumlah dibayarkan']));
             $belanjaModal = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['belanja modal', 'modal', 'hpp', 'biaya modal', 'harga modal']));
-            $ppn = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['ppn']));
-            $pph22 = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['pph 22', 'pph22', 'pph']));
-            $admin = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['admin', 'fee admin', 'biaya admin']));
-            $va = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['va', 'fee va', 'biaya va']));
+
+            $hasPpnCol = $this->hasColumn($headerMap, ['ppn']);
+            $ppn = $hasPpnCol
+                ? $this->parseNumeric($this->getColumnValue($row, $headerMap, ['ppn']))
+                : ($bruto > 0 ? $this->taxService->calculatePPN($bruto) : 0.0);
+
+            $hasPphCol = $this->hasColumn($headerMap, ['pph 22', 'pph22', 'pph', 'pph final', 'pph pasal 22']);
+            $pph22 = $hasPphCol
+                ? $this->parseNumeric($this->getColumnValue($row, $headerMap, ['pph 22', 'pph22', 'pph', 'pph final', 'pph pasal 22']))
+                : ($bruto > 0 ? $this->taxService->calculatePPh22($bruto, true, false, $ppn) : 0.0);
+
+            $admin = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['biaya admin', 'admin', 'fee admin']));
+            $va = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['biaya va', 'va', 'fee va']));
+            $netFromSheet = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['uang yang diterima penyedia', 'uang diterima', 'net pencairan', 'jumlah pencairan', 'net']));
 
             // Auto calculations if values were zero or missing in raw file
             if ($belanjaModal <= 0 && $bruto > 0) {
@@ -294,17 +310,9 @@ class SiplahParserService
                 $belanjaModal = round($bruto * 0.80, 2);
             }
 
-            if ($ppn <= 0 && $bruto > 0) {
-                $ppn = $this->taxService->calculatePPN($bruto);
-            }
-
-            if ($pph22 <= 0 && $bruto >= TaxCalculationService::PPH22_THRESHOLD) {
-                $pph22 = $this->taxService->calculatePPh22($bruto, true);
-            }
-
             $grossProfit = $this->taxService->calculateGrossProfit($bruto, $belanjaModal);
             $marginPct = $this->taxService->calculateMarginPercentage($grossProfit, $bruto);
-            $netDisbursement = $this->taxService->calculateNetDisbursement($bruto, $pph22, $ppn, $admin, $va);
+            $netDisbursement = $netFromSheet > 0 ? $netFromSheet : $this->taxService->calculateNetDisbursement($bruto, $pph22, $ppn, $admin, $va);
 
             $orderDate = $this->parseDate($orderDateVal);
             $disbursementDate = $this->parseDate($disbursementDateVal);
@@ -321,6 +329,9 @@ class SiplahParserService
                 'school_name' => ! empty($school) ? trim($school) : 'SD/SMP Mitra Bandung',
                 'item_description' => ! empty($description) ? trim($description) : 'Pengadaan Barang SIPLah',
                 'category' => ! empty($category) ? trim($category) : $this->detectCategory($description),
+                'city' => $city,
+                'status' => $statusVal,
+                'invoice_number' => $invoiceVal,
                 'bruto' => $bruto,
                 'belanja_modal' => $belanjaModal,
                 'pph22' => $pph22,
@@ -336,6 +347,17 @@ class SiplahParserService
         return $parsedRows;
     }
 
+    protected function hasColumn(array $headerMap, array $possibleNames): bool
+    {
+        foreach ($possibleNames as $name) {
+            if (isset($headerMap[$name])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     protected function getColumnValue(array $row, array $headerMap, array $possibleNames): ?string
     {
         foreach ($possibleNames as $name) {
@@ -347,14 +369,18 @@ class SiplahParserService
         return null;
     }
 
-    protected function parseNumeric(?string $val): float
+    protected function parseNumeric(mixed $val): float
     {
-        if ($val === null || trim($val) === '') {
+        if ($val === null || $val === '') {
             return 0.0;
         }
 
+        if (is_numeric($val)) {
+            return (float) $val;
+        }
+
         // Remove Rp, spaces, and commas/dots
-        $cleaned = trim(str_replace(['Rp', 'rp', 'RP', ' '], '', $val));
+        $cleaned = trim(str_replace(['Rp', 'rp', 'RP', ' '], '', (string) $val));
 
         // Format: 1.000.000,00 -> 1000000.00
         if (preg_match('/\.\d{3}/', $cleaned) && str_contains($cleaned, ',')) {
@@ -369,19 +395,45 @@ class SiplahParserService
         return (float) filter_var($cleaned, FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION) ?: 0.0;
     }
 
-    protected function parseDate(?string $val): ?string
+    protected function parseDate(mixed $val): ?string
     {
-        if ($val === null || trim($val) === '') {
+        if ($val === null || trim((string) $val) === '') {
             return null;
         }
 
-        try {
-            // Check Excel serial number
-            if (is_numeric($val) && (float) $val > 30000) {
-                return Carbon::createFromTimestamp(((float) $val - 25569) * 86400)->toDateString();
-            }
+        $str = trim((string) $val);
 
-            return Carbon::parse(trim($val))->toDateString();
+        // Check Excel serial number
+        if (is_numeric($str) && (float) $str > 30000) {
+            try {
+                return Carbon::createFromTimestamp(((float) $str - 25569) * 86400)->toDateString();
+            } catch (Exception) {
+                // fallback
+            }
+        }
+
+        $cleanDate = preg_replace('/[, ].*$/', '', $str);
+
+        // Format d/m/Y or d-m-Y
+        if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/', $cleanDate, $m)) {
+            try {
+                return Carbon::createFromDate((int) $m[3], (int) $m[2], (int) $m[1])->toDateString();
+            } catch (Exception) {
+                // fallback
+            }
+        }
+
+        // Format Y-m-d
+        if (preg_match('/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/', $cleanDate, $m)) {
+            try {
+                return Carbon::createFromDate((int) $m[1], (int) $m[2], (int) $m[3])->toDateString();
+            } catch (Exception) {
+                // fallback
+            }
+        }
+
+        try {
+            return Carbon::parse($str)->toDateString();
         } catch (Exception) {
             return null;
         }

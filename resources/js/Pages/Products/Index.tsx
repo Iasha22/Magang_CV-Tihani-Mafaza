@@ -26,18 +26,18 @@ import StockMutationModal from './Partials/StockMutationModal';
 import ProductDetailModal from './Partials/ProductDetailModal';
 
 interface ProductsIndexProps {
-    products: {
-        data: Product[];
-        current_page: number;
-        last_page: number;
-        total: number;
-        per_page: number;
-        prev_page_url: string | null;
-        next_page_url: string | null;
+    products?: {
+        data?: Product[];
+        current_page?: number;
+        last_page?: number;
+        total?: number;
+        per_page?: number;
+        prev_page_url?: string | null;
+        next_page_url?: string | null;
     };
-    metrics: ProductMetrics;
-    categories: string[];
-    filters: {
+    metrics?: ProductMetrics;
+    categories?: string[];
+    filters?: {
         search?: string;
         category?: string;
         stock_status?: string;
@@ -45,11 +45,39 @@ interface ProductsIndexProps {
     };
 }
 
-export default function ProductsIndex({ products, metrics, categories, filters }: ProductsIndexProps) {
-    const [search, setSearch] = useState(filters.search || '');
-    const [category, setCategory] = useState(filters.category || 'all');
-    const [stockStatus, setStockStatus] = useState(filters.stock_status || 'all');
-    const [sort, setSort] = useState(filters.sort || 'latest');
+// ✅ Default values untuk prop yang mungkin undefined
+const defaultProducts = {
+    data: [],
+    current_page: 1,
+    last_page: 1,
+    total: 0,
+    per_page: 15,
+    prev_page_url: null,
+    next_page_url: null,
+};
+
+const defaultMetrics = {
+    total_products: 0,
+    total_inventory_value: 0,
+    total_selling_value: 0,
+    average_margin_percentage: 0,
+    low_stock_count: 0,
+    out_of_stock_count: 0,
+};
+
+export default function ProductsIndex({
+    products = defaultProducts,
+    metrics = defaultMetrics,
+    categories = [],
+    filters = {}
+}: ProductsIndexProps) {
+    const safeFilters = (filters && typeof filters === 'object' && !Array.isArray(filters)) ? filters : {};
+    const safeCategories = Array.isArray(categories) ? categories : [];
+
+    const [search, setSearch] = useState(safeFilters.search || '');
+    const [category, setCategory] = useState(safeFilters.category || 'all');
+    const [stockStatus, setStockStatus] = useState(safeFilters.stock_status || 'all');
+    const [sort, setSort] = useState(safeFilters.sort || 'latest');
     const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
 
     // Modals state
@@ -62,12 +90,13 @@ export default function ProductsIndex({ products, metrics, categories, filters }
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
-    const formatRp = (val?: number) => {
+    const formatRp = (val?: number | string | null) => {
+        const num = typeof val === 'string' ? parseFloat(val) : (val ?? 0);
         return new Intl.NumberFormat('id-ID', {
             style: 'currency',
             currency: 'IDR',
             maximumFractionDigits: 0,
-        }).format(val || 0);
+        }).format(isNaN(num) ? 0 : num);
     };
 
     const handleFilterChange = (newFilters: {
@@ -166,9 +195,12 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                             </div>
                         </div>
                         <div>
-                            <h3 className="text-2xl sm:text-3xl font-extrabold text-white font-mono tracking-tight">{metrics.total_products}</h3>
+                            {/* ✅ SAFE ACCESS */}
+                            <h3 className="text-2xl sm:text-3xl font-extrabold text-white font-mono tracking-tight">
+                                {metrics?.total_products ?? 0}
+                            </h3>
                             <p className="text-xs text-indigo-400 mt-1.5 font-medium leading-relaxed">
-                                {categories.length} Kategori Terdaftar
+                                {(categories || []).length} Kategori Terdaftar
                             </p>
                         </div>
                     </div>
@@ -182,9 +214,12 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                             </div>
                         </div>
                         <div>
-                            <h3 className="text-2xl sm:text-3xl font-extrabold text-white font-mono tracking-tight">{formatRp(metrics.total_inventory_value)}</h3>
+                            {/* ✅ SAFE ACCESS */}
+                            <h3 className="text-2xl sm:text-3xl font-extrabold text-white font-mono tracking-tight">
+                                {formatRp(metrics?.total_inventory_value ?? 0)}
+                            </h3>
                             <p className="text-xs text-emerald-400 mt-1.5 font-medium leading-relaxed">
-                                Nilai Jual: {formatRp(metrics.total_selling_value)}
+                                Nilai Jual: {formatRp(metrics?.total_selling_value ?? 0)}
                             </p>
                         </div>
                     </div>
@@ -198,7 +233,10 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                             </div>
                         </div>
                         <div>
-                            <h3 className="text-2xl sm:text-3xl font-extrabold text-white font-mono tracking-tight">{metrics.average_margin_percentage}%</h3>
+                            {/* ✅ SAFE ACCESS */}
+                            <h3 className="text-2xl sm:text-3xl font-extrabold text-white font-mono tracking-tight">
+                                {metrics?.average_margin_percentage ?? 0}%
+                            </h3>
                             <p className="text-xs text-sky-400 mt-1.5 font-medium leading-relaxed">
                                 Rata-rata margin kotor katalog
                             </p>
@@ -209,23 +247,22 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                     <div className="rounded-2xl bg-slate-900/80 border border-slate-800 p-6 shadow-lg relative overflow-hidden space-y-3">
                         <div className="flex items-start justify-between">
                             <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Peringatan Stok</span>
-                            <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${
-                                metrics.out_of_stock_count > 0 || metrics.low_stock_count > 0
+                            <div className={`flex h-10 w-10 items-center justify-center rounded-xl border ${(metrics?.out_of_stock_count ?? 0) > 0 || (metrics?.low_stock_count ?? 0) > 0
                                     ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
                                     : 'bg-slate-800 text-slate-400 border-slate-700'
-                            }`}>
+                                }`}>
                                 <AlertTriangle className="h-5 w-5" />
                             </div>
                         </div>
                         <div>
                             <div className="flex items-baseline gap-2">
                                 <span className="text-2xl sm:text-3xl font-extrabold text-amber-400 font-mono tracking-tight">
-                                    {metrics.low_stock_count}
+                                    {metrics?.low_stock_count ?? 0}
                                 </span>
                                 <span className="text-xs text-slate-400">Menipis</span>
                                 <span className="text-slate-600 font-bold">/</span>
                                 <span className="text-2xl sm:text-3xl font-extrabold text-rose-400 font-mono tracking-tight">
-                                    {metrics.out_of_stock_count}
+                                    {metrics?.out_of_stock_count ?? 0}
                                 </span>
                                 <span className="text-xs text-slate-400">Habis</span>
                             </div>
@@ -263,7 +300,7 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                                 className="bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-300 focus:outline-none focus:border-indigo-500 transition"
                             >
                                 <option value="all">Semua Kategori</option>
-                                {categories.map((c) => (
+                                {(categories || []).map((c) => (
                                     <option key={c} value={c}>
                                         {c}
                                     </option>
@@ -306,22 +343,20 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                             <div className="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-1">
                                 <button
                                     onClick={() => setViewMode('table')}
-                                    className={`p-2 rounded-lg transition ${
-                                        viewMode === 'table'
+                                    className={`p-2 rounded-lg transition ${viewMode === 'table'
                                             ? 'bg-indigo-600 text-white shadow-sm'
                                             : 'text-slate-400 hover:text-slate-200'
-                                    }`}
+                                        }`}
                                     title="Tampilan Tabel"
                                 >
                                     <List className="w-4 h-4" />
                                 </button>
                                 <button
                                     onClick={() => setViewMode('grid')}
-                                    className={`p-2 rounded-lg transition ${
-                                        viewMode === 'grid'
+                                    className={`p-2 rounded-lg transition ${viewMode === 'grid'
                                             ? 'bg-indigo-600 text-white shadow-sm'
                                             : 'text-slate-400 hover:text-slate-200'
-                                    }`}
+                                        }`}
                                     title="Tampilan Grid Galeri"
                                 >
                                     <LayoutGrid className="w-4 h-4" />
@@ -332,7 +367,8 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                 </div>
 
                 {/* Product List Content (Table or Grid) */}
-                {products.data.length === 0 ? (
+                {/* ✅ SAFE ARRAY ACCESS */}
+                {(products?.data || []).length === 0 ? (
                     <div className="rounded-2xl bg-slate-900/50 border border-slate-800 p-12 text-center space-y-3">
                         <Package className="w-12 h-12 text-slate-600 mx-auto" />
                         <h4 className="text-base font-semibold text-white">Tidak ada data produk ditemukan</h4>
@@ -365,7 +401,8 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-800/60">
-                                    {products.data.map((p) => {
+                                    {/* ✅ SAFE MAP */}
+                                    {(products?.data || []).map((p) => {
                                         const isOutOfStock = p.stock_status === 'out_of_stock';
                                         const isLowStock = p.stock_status === 'low_stock';
 
@@ -502,7 +539,8 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                 ) : (
                     /* Grid Gallery Cards View */
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                        {products.data.map((p) => {
+                        {/* ✅ SAFE MAP */}
+                        {(products?.data || []).map((p) => {
                             const isOutOfStock = p.stock_status === 'out_of_stock';
                             const isLowStock = p.stock_status === 'low_stock';
 
@@ -535,13 +573,12 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                                             </span>
 
                                             {/* Stock Status Top Right */}
-                                            <span className={`absolute top-3 right-3 px-2.5 py-1 rounded-md text-xs font-bold backdrop-blur-sm border ${
-                                                isOutOfStock
+                                            <span className={`absolute top-3 right-3 px-2.5 py-1 rounded-md text-xs font-bold backdrop-blur-sm border ${isOutOfStock
                                                     ? 'bg-rose-950/80 text-rose-300 border-rose-500/40'
                                                     : isLowStock
-                                                    ? 'bg-amber-950/80 text-amber-300 border-amber-500/40'
-                                                    : 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
-                                            }`}>
+                                                        ? 'bg-amber-950/80 text-amber-300 border-amber-500/40'
+                                                        : 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40'
+                                                }`}>
                                                 {p.current_stock} {p.unit}
                                             </span>
                                         </div>
@@ -610,13 +647,14 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                 )}
 
                 {/* Pagination Controls */}
-                {products.total > products.per_page && (
+                {/* ✅ SAFE ACCESS */}
+                {(products?.total ?? 0) > (products?.per_page ?? 15) && (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-2 text-xs sm:text-sm text-slate-400 pt-2">
                         <div>
-                            Menampilkan halaman <span className="font-semibold text-white">{products.current_page}</span> dari <span className="font-semibold text-white">{products.last_page}</span> (Total <span className="font-semibold text-white">{products.total}</span> produk)
+                            Menampilkan halaman <span className="font-semibold text-white">{products?.current_page ?? 1}</span> dari <span className="font-semibold text-white">{products?.last_page ?? 1}</span> (Total <span className="font-semibold text-white">{products?.total ?? 0}</span> produk)
                         </div>
                         <div className="flex items-center gap-2">
-                            {products.prev_page_url ? (
+                            {products?.prev_page_url ? (
                                 <Link
                                     href={products.prev_page_url}
                                     preserveScroll
@@ -632,7 +670,7 @@ export default function ProductsIndex({ products, metrics, categories, filters }
                                 </span>
                             )}
 
-                            {products.next_page_url ? (
+                            {products?.next_page_url ? (
                                 <Link
                                     href={products.next_page_url}
                                     preserveScroll

@@ -33,6 +33,8 @@ Route::prefix('import')->name('import.')->group(function () {
 // Manajemen Pesanan SIPLah
 Route::prefix('orders')->name('orders.')->group(function () {
     Route::get('/', [OrderController::class, 'index'])->name('index');
+    Route::put('/{order}', [OrderController::class, 'update'])->name('update');
+    Route::delete('/{order}', [OrderController::class, 'destroy'])->name('destroy');
     Route::post('/{order}/disbursement', [OrderController::class, 'updateDisbursement'])->name('disbursement');
 });
 
