@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { router } from '@inertiajs/react';
 import {
     X,
     Package,
@@ -17,8 +18,7 @@ import {
     AlertCircle,
     CheckCircle2
 } from 'lucide-react';
-import { router } from '@inertiajs/react';
-import { OrderItem, Customer } from '@/types';
+import { OrderItem, Customer, PRODUCT_CATEGORIES } from '@/types';
 
 interface OrderDetailModalProps {
     isOpen: boolean;
@@ -101,7 +101,7 @@ export default function OrderDetailModal({
             const currentItems: EditableItem[] = (order.items || []).map((it) => ({
                 id: it.id,
                 product_name: it.product_name || '',
-                category: it.category || 'ATK',
+                category: it.category || 'Alat Tulis Kantor',
                 qty: Number(it.qty) || 1,
                 unit_price: Number(it.unit_price) || 0,
                 cost_price: Number(it.cost_price) || 0,
@@ -184,7 +184,7 @@ export default function OrderDetailModal({
             ...prev,
             {
                 product_name: '',
-                category: 'ATK',
+                category: 'Alat Tulis Kantor',
                 qty: 1,
                 unit_price: 0,
                 cost_price: 0,
@@ -226,7 +226,7 @@ export default function OrderDetailModal({
             payload.items = editItems.map((it) => ({
                 id: it.id,
                 product_name: it.product_name.trim() || 'Komoditas SIPLah',
-                category: it.category || 'ATK',
+                category: it.category || 'Alat Tulis Kantor',
                 qty: Math.max(1, Number(it.qty) || 1),
                 unit_price: Math.max(0, Number(it.unit_price) || 0),
                 cost_price: Math.max(0, Number(it.cost_price) || 0),
@@ -249,7 +249,7 @@ export default function OrderDetailModal({
                     order.gross_profit = calcProfit;
                     order.margin_percentage = Number(calcMarginPct);
                     if (payload.items) {
-                        order.items = payload.items.map((it: any, idx: number) => ({
+                        const updatedItems = payload.items.map((it: any, idx: number) => ({
                             ...it,
                             subtotal_bruto: it.qty * it.unit_price,
                             subtotal_cost: it.qty * it.cost_price,
@@ -257,6 +257,8 @@ export default function OrderDetailModal({
                             id: it.id || idx + 1,
                             order_id: order.id!,
                         }));
+                        order.items = updatedItems;
+                        setEditItems(updatedItems);
                     }
                     if (customerId && customers.length > 0) {
                         const matchedCust = customers.find((c) => String(c.id) === String(customerId));
@@ -269,7 +271,10 @@ export default function OrderDetailModal({
                 setTimeout(() => {
                     setIsEditing(false);
                     setSuccessMessage('');
-                }, 900);
+                    if (initialEditMode) {
+                        onClose();
+                    }
+                }, 800);
             },
             onError: (errs) => {
                 setIsSubmitting(false);
@@ -498,7 +503,7 @@ export default function OrderDetailModal({
                                                         </td>
                                                         <td className="px-4 py-3 whitespace-nowrap">
                                                             <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-indigo-300 border border-slate-700">
-                                                                {item.category || 'ATK'}
+                                                                {item.category || 'Alat Tulis Kantor'}
                                                             </span>
                                                         </td>
                                                         <td className="px-4 py-3 text-center font-mono font-bold text-white whitespace-nowrap">
@@ -734,11 +739,11 @@ export default function OrderDetailModal({
                                                                     onChange={(e) => handleUpdateItem(idx, 'category', e.target.value)}
                                                                     className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500"
                                                                 >
-                                                                    <option value="ATK">ATK</option>
-                                                                    <option value="Elektronik">Elektronik</option>
-                                                                    <option value="Furniture">Furniture</option>
-                                                                    <option value="Buku">Buku</option>
-                                                                    <option value="Lainnya">Lainnya</option>
+                                                                    {PRODUCT_CATEGORIES.map((cat) => (
+                                                                        <option key={cat} value={cat}>
+                                                                            {cat}
+                                                                        </option>
+                                                                    ))}
                                                                 </select>
                                                             </td>
                                                             <td className="px-3 py-2">

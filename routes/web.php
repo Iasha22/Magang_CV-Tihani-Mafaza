@@ -5,7 +5,6 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
-use App\Http\Controllers\ReconciliationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SiplahImportController;
 use Illuminate\Support\Facades\Route;
@@ -53,18 +52,13 @@ Route::prefix('products')->name('products.')->group(function () {
     Route::delete('/images/{image}', [ProductController::class, 'deleteImage'])->name('images.destroy');
 });
 
-// 5 Modul Laporan Akuntansi & Perpajakan
+// 4 Modul Laporan Akuntansi & Perpajakan
 Route::prefix('reports')->name('reports.')->group(function () {
+    Route::get('/', fn () => redirect()->route('reports.sales'))->name('index');
     Route::get('/sales', [ReportController::class, 'sales'])->name('sales');
     Route::get('/margin', [ReportController::class, 'margin'])->name('margin');
     Route::get('/cash-flow', [ReportController::class, 'cashFlow'])->name('cash_flow');
     Route::get('/tax', [ReportController::class, 'tax'])->name('tax');
     Route::get('/export/excel', [ReportController::class, 'exportExcel'])->name('export.excel');
     Route::get('/export/pdf', [ReportController::class, 'exportPdf'])->name('export.pdf');
-});
-
-// Modul Rekonsiliasi Finansial
-Route::prefix('reconciliation')->name('reconciliation.')->group(function () {
-    Route::get('/', [ReconciliationController::class, 'index'])->name('index');
-    Route::post('/resolve', [ReconciliationController::class, 'resolve'])->name('resolve');
 });

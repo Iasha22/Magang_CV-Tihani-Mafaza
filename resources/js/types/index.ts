@@ -1,3 +1,7 @@
+import type { ProductCategoryType } from '@/constants/categories';
+export { PRODUCT_CATEGORIES } from '@/constants/categories';
+export type { ProductCategoryType };
+
 export interface User {
     id: number;
     name: string;
@@ -89,7 +93,7 @@ export interface Product {
     sku?: string;
     name: string;
     description?: string;
-    category: 'ATK' | 'Elektronik' | 'Furniture' | 'Buku' | 'Lainnya';
+    category: ProductCategoryType;
     unit: string;
     reference_price: number;
     reference_cost: number;
@@ -165,23 +169,6 @@ export interface Order {
     items?: OrderItem[];
     transaction?: Transaction;
     disbursement?: PaymentDisbursement;
-    reconciliation_status?: 'matched' | 'discrepancy' | 'pending';
-}
-
-export interface ReconciliationRecord {
-    id: number;
-    siplah_order_id: string;
-    order_date: string;
-    school_name: string;
-    bruto: number;
-    tax_pph22: number;
-    tax_ppn: number;
-    fees: number;
-    expected_net: number;
-    actual_disbursement: number;
-    difference: number;
-    status: 'matched' | 'discrepancy' | 'pending';
-    disbursement_date?: string;
 }
 
 export interface DashboardMetrics {

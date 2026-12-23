@@ -17,7 +17,7 @@ import {
     Search,
 } from 'lucide-react';
 import { router } from '@inertiajs/react';
-import { Order, Customer } from '@/types';
+import { Order, Customer, PRODUCT_CATEGORIES } from '@/types';
 import ReportEditModal from '@/Components/ReportEditModal';
 import OrderDetailModal from '@/Components/OrderDetailModal';
 
@@ -96,8 +96,8 @@ export default function SalesReport({ reportData, customers, filters }: SalesRep
         >
             {/* Filter Bar */}
             <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 backdrop-blur-xl">
-                <form onSubmit={handleFilter} className="grid grid-cols-1 sm:grid-cols-6 gap-3 text-xs">
-                    <div className="sm:col-span-2">
+                <form onSubmit={handleFilter} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 text-xs">
+                    <div className="sm:col-span-2 lg:col-span-2">
                         <label className="block text-slate-400 mb-1">Cari Pesanan / Komoditas</label>
                         <div className="relative">
                             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
@@ -151,6 +151,22 @@ export default function SalesReport({ reportData, customers, filters }: SalesRep
                             {customers.map((c) => (
                                 <option key={c.id} value={c.id}>
                                     {c.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label className="block text-slate-400 mb-1">Kategori</label>
+                        <select
+                            value={category}
+                            onChange={(e) => setCategory(e.target.value)}
+                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
+                        >
+                            <option value="">Semua Kategori</option>
+                            {PRODUCT_CATEGORIES.map((cat) => (
+                                <option key={cat} value={cat}>
+                                    {cat}
                                 </option>
                             ))}
                         </select>
@@ -335,6 +351,9 @@ export default function SalesReport({ reportData, customers, filters }: SalesRep
                 onClose={() => setEditingOrder(null)}
                 order={editingOrder}
                 customers={customers}
+                onUpdated={() => {
+                    setEditingOrder(null);
+                }}
             />
 
             <OrderDetailModal

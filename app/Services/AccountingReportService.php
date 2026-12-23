@@ -102,6 +102,10 @@ class AccountingReportService
             });
         }
 
+        if (! empty($filters['category'])) {
+            $itemsQuery->where('category', $filters['category']);
+        }
+
         $items = $itemsQuery->get();
         foreach ($items->groupBy('category') as $category => $group) {
             $catBruto = (float) $group->sum('subtotal_bruto');
@@ -223,6 +227,7 @@ class AccountingReportService
                 'total_fees' => $totalAdminFee + $totalVaFee,
             ],
             'rows' => $rows,
+            'orders' => $orders,
         ];
     }
 
@@ -280,89 +285,7 @@ class AccountingReportService
             ],
             'monthly' => $monthlyBreakdown,
             'transactions' => $transactions,
-        ];
-    }
-
-    /**
-     * 5. Laporan Rekonsiliasi Finansial (Reconciliation Report)
-     */
-    public function getReconciliationReport(array $filters = []): array
-    {
-        $ordersQuery = Order::with(['customer', 'transaction', 'disbursement']);
-
-        if (! empty($filters['start_date'])) {
-            $ordersQuery->whereDate('order_date', '>=', $filters['start_date']);
-        }
-        if (! empty($filters['end_date'])) {
-            $ordersQuery->whereDate('order_date', '<=', $filters['end_date']);
-        }
-        if (! empty($filters['search'])) {
-            $search = $filters['search'];
-            $ordersQuery->where(function ($q) use ($search) {
-                $q->where('siplah_order_id', 'like', "%{$search}%")
-                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%"))
-                    ->orWhereHas('items', fn ($it) => $it->where('product_name', 'like', "%{$search}%"));
-            });
-        }
-
-        $orders = $ordersQuery->get();
-
-        $records = [];
-        $matchedCount = 0;
-        $discrepancyCount = 0;
-        $pendingCount = 0;
-
-        foreach ($orders as $order) {
-            $tx = $order->transaction;
-            $disb = $order->disbursement;
-
-            $bruto = (float) $order->total_bruto;
-            $pph = $tx ? (float) $tx->tax_pph22 : 0;
-            $ppn = $tx ? (float) $tx->tax_ppn : 0;
-            $fees = $tx ? ((float) $tx->admin_fee + (float) $tx->va_fee) : 0;
-            $expectedNet = $tx ? (float) $tx->net_disbursement : ($bruto - ($pph + $ppn + $fees));
-            $actualAmount = $disb ? (float) $disb->amount : 0;
-
-            $diff = round($actualAmount - $expectedNet, 2);
-
-            $status = 'pending';
-            if ($disb && $disb->status === 'cair') {
-                if (abs($diff) < 1.0) {
-                    $status = 'matched';
-                    $matchedCount++;
-                } else {
-                    $status = 'discrepancy';
-                    $discrepancyCount++;
-                }
-            } else {
-                $pendingCount++;
-            }
-
-            $records[] = [
-                'id' => $order->id,
-                'siplah_order_id' => $order->siplah_order_id,
-                'order_date' => $order->order_date->format('Y-m-d'),
-                'disbursement_date' => $order->disbursement_date ? $order->disbursement_date->format('Y-m-d') : null,
-                'school_name' => $order->customer?->name ?? 'Sekolah Mitra',
-                'bruto' => $bruto,
-                'tax_pph22' => $pph,
-                'tax_ppn' => $ppn,
-                'fees' => $fees,
-                'expected_net' => $expectedNet,
-                'actual_disbursement' => $actualAmount,
-                'difference' => $diff,
-                'status' => $status,
-            ];
-        }
-
-        return [
-            'summary' => [
-                'total_records' => count($records),
-                'matched' => $matchedCount,
-                'discrepancy' => $discrepancyCount,
-                'pending' => $pendingCount,
-            ],
-            'records' => $records,
+            'orders' => $transactions->pluck('order')->filter()->unique('id'),
         ];
     }
 
@@ -373,85 +296,277 @@ class AccountingReportService
     {
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle(substr(strtoupper($type), 0, 30));
+        $sheet->setTitle(substr(strtoupper(str_replace('_', ' ', $type)), 0, 30));
 
-        // Company Header
-        $sheet->setCellValue('A1', 'CV TIHANI MAFAZA - BANDUNG');
-        $sheet->setCellValue('A2', 'SISTEM INFORMASI AKUNTANSI TERINTEGRASI SIPLAH');
-        $sheet->setCellValue('A3', 'LAPORAN: '.strtoupper(str_replace('_', ' ', $type)));
-        $sheet->setCellValue('A4', 'Tanggal Cetak: '.Carbon::now()->format('d/m/Y H:i'));
-
-        $sheet->getStyle('A1:A3')->getFont()->setBold(true);
-        $sheet->getStyle('A1')->getFont()->setSize(14);
-
-        $rowIdx = 6;
-
-        if ($type === 'sales') {
-            $headers = ['No', 'No Pesanan SIPLah', 'Tanggal', 'Nama Sekolah', 'Total Bruto (Rp)', 'Belanja Modal (Rp)', 'Laba Kotor (Rp)', 'Margin (%)', 'Status'];
-            $sheet->fromArray($headers, null, "A{$rowIdx}");
-            $this->styleHeaderRow($sheet, "A{$rowIdx}:I{$rowIdx}");
-            $rowIdx++;
-
-            foreach ($data['orders'] as $i => $order) {
-                $sheet->fromArray([
-                    $i + 1,
-                    $order->siplah_order_id,
-                    $order->order_date->format('Y-m-d'),
-                    $order->customer?->name,
-                    $order->total_bruto,
-                    $order->total_cost,
-                    $order->gross_profit,
-                    $order->margin_percentage.'%',
-                    ucfirst($order->status),
-                ], null, "A{$rowIdx}");
-                $rowIdx++;
+        // 1. Resolve orders
+        $orders = collect($data['orders'] ?? []);
+        if ($orders->isEmpty() && ! empty($data['transactions'])) {
+            $orders = collect($data['transactions'])->pluck('order')->filter();
+        }
+        if ($orders->isEmpty() && ! empty($data['rows'])) {
+            $orderIds = array_filter(array_column($data['rows'], 'order_id'));
+            if (! empty($orderIds)) {
+                $orders = Order::with(['customer', 'items', 'transaction', 'disbursement'])
+                    ->whereIn('id', $orderIds)
+                    ->orderBy('order_date', 'asc')
+                    ->get();
             }
-        } elseif ($type === 'tax') {
-            $headers = ['No', 'No Pesanan SIPLah', 'Tanggal', 'Sekolah / Pembeli', 'Dasar Pengenaan Pajak (Rp)', 'PPh Final (0.5%)', 'PPN (11%)', 'Total Pajak Dipotong'];
-            $sheet->fromArray($headers, null, "A{$rowIdx}");
-            $this->styleHeaderRow($sheet, "A{$rowIdx}:H{$rowIdx}");
-            $rowIdx++;
+        }
+        if ($orders->isEmpty()) {
+            $orders = Order::with(['customer', 'items', 'transaction', 'disbursement'])
+                ->orderBy('order_date', 'asc')
+                ->get();
+        }
 
-            foreach ($data['transactions'] as $i => $tx) {
-                $totalTax = $tx->tax_pph22 + $tx->tax_ppn;
-                $sheet->fromArray([
-                    $i + 1,
-                    $tx->order?->siplah_order_id,
-                    $tx->transaction_date->format('Y-m-d'),
-                    $tx->order?->customer?->name,
-                    $tx->bruto,
-                    $tx->tax_pph22,
-                    $tx->tax_ppn,
-                    $totalTax,
-                ], null, "A{$rowIdx}");
-                $rowIdx++;
+        // 2. Determine title and period text
+        $monthName = null;
+        $yearName = null;
+        if (! empty($data['filters']['month'])) {
+            $dt = Carbon::parse($data['filters']['month']);
+            $monthName = strtoupper($dt->translatedFormat('F'));
+            $yearName = $dt->format('Y');
+        } elseif (! empty($data['filters']['start_date'])) {
+            $dt = Carbon::parse($data['filters']['start_date']);
+            $monthName = strtoupper($dt->translatedFormat('F'));
+            $yearName = $dt->format('Y');
+        } else {
+            $firstDate = $orders->first()?->order_date;
+            $dt = $firstDate ? Carbon::parse($firstDate) : Carbon::now();
+            $monthName = strtoupper($dt->translatedFormat('F'));
+            $yearName = $dt->format('Y');
+        }
+
+        $titleType = match ($type) {
+            'margin' => 'DATA TRANSAKSI BELANJA MODAL',
+            'tax' => 'DATA REKAPITULASI PAJAK SIPLAH',
+            default => 'DATA TRANSAKSI SPJ SIPLAH',
+        };
+        $reportTitle = "{$titleType} BULAN {$monthName} {$yearName}";
+
+        // Row 1: Title
+        $sheet->setCellValue('D1', $reportTitle);
+        $sheet->getStyle('D1')->getFont()->setBold(true)->setSize(12);
+
+        // Row 2: Sub-title
+        $sheet->setCellValue('D2', 'TIHANI MAFAZA GROUP');
+        $sheet->getStyle('D2')->getFont()->setBold(true)->setSize(11)->setUnderline(true);
+
+        // Row 3: Status Legend
+        $sheet->setCellValue('K3', 'Sudah Diteruskan');
+        $sheet->setCellValue('L3', 'Belum Bayar');
+        $sheet->getStyle('K3')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => '14532D']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '86EFAC']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+        ]);
+        $sheet->getStyle('L3')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => '991B1B']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FECACA']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+        ]);
+
+        // Row 4: Column Headers
+        $headers = [
+            'NO',
+            'TANGGAL PESAN',
+            'TANGGAL PENCAIRAN',
+            'URAIAN TRANSAKSI',
+            'BRUTO',
+            'BELANJA MODAL',
+            'PPN',
+            'PPH 22',
+            'VA',
+            'ADMIN',
+            'SEKOLAH',
+            'CV',
+            'KATEGORI',
+        ];
+        $sheet->fromArray($headers, null, 'A4');
+        $sheet->getStyle('A4:M4')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => '000000']],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'BDD7EE']],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+                'wrapText' => true,
+            ],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+        ]);
+        $sheet->getRowDimension(4)->setRowHeight(28);
+
+        // 3. Group by School
+        $ordersBySchool = $orders->groupBy(function ($order) {
+            return $order->customer?->name ?: 'Sekolah Mitra / Umum';
+        });
+
+        $schoolIndex = 1;
+        $currentRow = 5;
+        $subtotalRows = [];
+
+        foreach ($ordersBySchool as $schoolName => $schoolOrders) {
+            $firstOrder = $schoolOrders->first();
+            $schoolOrderDate = $firstOrder && $firstOrder->order_date ? Carbon::parse($firstOrder->order_date)->format('d-M-y') : '';
+            $schoolDisbDate = $firstOrder && $firstOrder->disbursement_date ? Carbon::parse($firstOrder->disbursement_date)->format('d-M-y') : '';
+
+            $isSchoolDisbursed = $schoolOrders->every(function ($o) {
+                return $o->status === 'selesai' || ($o->disbursement && $o->disbursement->status === 'cair');
+            });
+
+            // School Header Row
+            $sheet->setCellValue("A{$currentRow}", $schoolIndex);
+            $sheet->setCellValue("B{$currentRow}", $schoolOrderDate);
+            $sheet->setCellValue("C{$currentRow}", $schoolDisbDate);
+            $sheet->setCellValue("D{$currentRow}", $schoolName);
+            $sheet->getStyle("A{$currentRow}:M{$currentRow}")->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F8FAFC']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ]);
+            $sheet->getStyle("A{$currentRow}:C{$currentRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+            $currentRow++;
+            $itemStartRow = $currentRow;
+            $itemIndex = 1;
+
+            foreach ($schoolOrders as $order) {
+                $tx = $order->transaction;
+                $orderBruto = (float) $order->total_bruto;
+                $orderCost = (float) $order->total_cost;
+                $orderPpn = $tx ? (float) $tx->tax_ppn : round($orderBruto * 11 / 111, 2);
+                $orderPph = $tx ? (float) $tx->tax_pph22 : round(($orderBruto - $orderPpn) * 0.005, 2);
+                $orderAdmin = $tx ? (float) $tx->admin_fee : 2500;
+                $orderVa = $tx ? (float) $tx->va_fee : 5000;
+                $orderCv = $order->gross_profit > 0 ? (float) $order->gross_profit : round($orderBruto * 0.05, 2);
+                $orderNet = $orderBruto - ($orderPpn + $orderPph + $orderAdmin + $orderVa);
+                $orderSekolah = $orderNet - $orderCv;
+
+                $orderDateStr = $order->order_date ? Carbon::parse($order->order_date)->format('d-M-y') : '';
+                $disbDateStr = $order->disbursement_date ? Carbon::parse($order->disbursement_date)->format('d-M-y') : '';
+
+                if ($order->items && $order->items->isNotEmpty()) {
+                    foreach ($order->items as $item) {
+                        $itemBruto = (float) ($item->subtotal_bruto ?: ($item->qty * $item->unit_price));
+                        $itemCost = (float) ($item->subtotal_cost ?: ($item->qty * $item->cost_price));
+                        $ratio = $orderBruto > 0 ? ($itemBruto / $orderBruto) : (1 / max(1, $order->items->count()));
+
+                        $itemPpn = round($orderPpn * $ratio, 2);
+                        $itemPph = round($orderPph * $ratio, 2);
+                        $itemAdmin = round($orderAdmin * $ratio, 2);
+                        $itemVa = round($orderVa * $ratio, 2);
+                        $itemCv = round($orderCv * $ratio, 2);
+                        $itemSekolah = $itemBruto - ($itemPpn + $itemPph + $itemAdmin + $itemVa) - $itemCv;
+                        $categoryDesc = $item->category ?: ($order->notes ?: 'Alat Tulis Kantor');
+
+                        $sheet->setCellValue("A{$currentRow}", '');
+                        $sheet->setCellValue("B{$currentRow}", $orderDateStr);
+                        $sheet->setCellValue("C{$currentRow}", $disbDateStr);
+                        $sheet->setCellValue("D{$currentRow}", "{$itemIndex} SPJ SIPLah {$item->product_name}");
+                        $sheet->setCellValue("E{$currentRow}", $itemBruto);
+                        $sheet->setCellValue("F{$currentRow}", $itemCost);
+                        $sheet->setCellValue("G{$currentRow}", $itemPpn);
+                        $sheet->setCellValue("H{$currentRow}", $itemPph);
+                        $sheet->setCellValue("I{$currentRow}", $itemVa);
+                        $sheet->setCellValue("J{$currentRow}", $itemAdmin);
+                        $sheet->setCellValue("K{$currentRow}", $itemSekolah);
+                        $sheet->setCellValue("L{$currentRow}", $itemCv);
+                        $sheet->setCellValue("M{$currentRow}", $categoryDesc);
+
+                        $sheet->getStyle("A{$currentRow}:M{$currentRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+                        $sheet->getStyle("B{$currentRow}:C{$currentRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+                        $itemIndex++;
+                        $currentRow++;
+                    }
+                } else {
+                    $desc = $order->notes ?: 'Pengadaan Barang SIPLah';
+                    $sheet->setCellValue("A{$currentRow}", '');
+                    $sheet->setCellValue("B{$currentRow}", $orderDateStr);
+                    $sheet->setCellValue("C{$currentRow}", $disbDateStr);
+                    $sheet->setCellValue("D{$currentRow}", "{$itemIndex} SPJ SIPLah {$desc}");
+                    $sheet->setCellValue("E{$currentRow}", $orderBruto);
+                    $sheet->setCellValue("F{$currentRow}", $orderCost);
+                    $sheet->setCellValue("G{$currentRow}", $orderPpn);
+                    $sheet->setCellValue("H{$currentRow}", $orderPph);
+                    $sheet->setCellValue("I{$currentRow}", $orderVa);
+                    $sheet->setCellValue("J{$currentRow}", $orderAdmin);
+                    $sheet->setCellValue("K{$currentRow}", $orderSekolah);
+                    $sheet->setCellValue("L{$currentRow}", $orderCv);
+                    $sheet->setCellValue("M{$currentRow}", $order->notes ?: 'Alat Tulis Kantor');
+
+                    $sheet->getStyle("A{$currentRow}:M{$currentRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+                    $sheet->getStyle("B{$currentRow}:C{$currentRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+                    $itemIndex++;
+                    $currentRow++;
+                }
+            }
+
+            $itemEndRow = $currentRow - 1;
+            $subtotalRow = $currentRow;
+            $subtotalRows[] = $subtotalRow;
+
+            $sheet->setCellValue("D{$subtotalRow}", "Total {$schoolName}");
+            $sheet->setCellValue("E{$subtotalRow}", "=SUM(E{$itemStartRow}:E{$itemEndRow})");
+            $sheet->setCellValue("F{$subtotalRow}", "=SUM(F{$itemStartRow}:F{$itemEndRow})");
+            $sheet->setCellValue("G{$subtotalRow}", "=SUM(G{$itemStartRow}:G{$itemEndRow})");
+            $sheet->setCellValue("H{$subtotalRow}", "=SUM(H{$itemStartRow}:H{$itemEndRow})");
+            $sheet->setCellValue("I{$subtotalRow}", "=SUM(I{$itemStartRow}:I{$itemEndRow})");
+            $sheet->setCellValue("J{$subtotalRow}", "=SUM(J{$itemStartRow}:J{$itemEndRow})");
+            $sheet->setCellValue("K{$subtotalRow}", "=SUM(K{$itemStartRow}:K{$itemEndRow})");
+            $sheet->setCellValue("L{$subtotalRow}", "=SUM(L{$itemStartRow}:L{$itemEndRow})");
+            $sheet->setCellValue("M{$subtotalRow}", $isSchoolDisbursed ? 'Sudah Diteruskan' : 'Belum Bayar');
+
+            $sheet->getStyle("A{$subtotalRow}:M{$subtotalRow}")->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F1F5F9']],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+            ]);
+
+            $sekolahColor = $isSchoolDisbursed ? '86EFAC' : 'FECACA';
+            $sekolahTextColor = $isSchoolDisbursed ? '14532D' : '991B1B';
+            $sheet->getStyle("K{$subtotalRow}")->applyFromArray([
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => $sekolahColor]],
+                'font' => ['bold' => true, 'color' => ['rgb' => $sekolahTextColor]],
+            ]);
+
+            $currentRow++;
+            $schoolIndex++;
+        }
+
+        // 4. Grand Total Row
+        $grandTotalRow = $currentRow;
+        $sheet->setCellValue("D{$grandTotalRow}", 'GRAND TOTAL');
+
+        if (! empty($subtotalRows)) {
+            foreach (['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'] as $colLetter) {
+                $cells = array_map(fn ($r) => "{$colLetter}{$r}", $subtotalRows);
+                $sheet->setCellValue("{$colLetter}{$grandTotalRow}", '=SUM('.implode(',', $cells).')');
             }
         } else {
-            // General Cash Flow / Margin
-            $headers = ['No', 'No Pesanan', 'Tanggal', 'Sekolah', 'Bruto', 'Belanja Modal', 'Net Pencairan', 'Status'];
-            $sheet->fromArray($headers, null, "A{$rowIdx}");
-            $this->styleHeaderRow($sheet, "A{$rowIdx}:H{$rowIdx}");
-            $rowIdx++;
-
-            if (isset($data['rows'])) {
-                foreach ($data['rows'] as $i => $r) {
-                    $sheet->fromArray([
-                        $i + 1,
-                        $r['siplah_order_id'],
-                        $r['order_date'],
-                        $r['school_name'],
-                        $r['bruto'],
-                        $r['belanja_modal'],
-                        $r['net_expected'],
-                        $r['is_cair'] ? 'Sudah Cair' : 'Pending',
-                    ], null, "A{$rowIdx}");
-                    $rowIdx++;
-                }
+            foreach (['E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'] as $colLetter) {
+                $sheet->setCellValue("{$colLetter}{$grandTotalRow}", 0);
             }
         }
 
+        $sheet->getStyle("A{$grandTotalRow}:M{$grandTotalRow}")->applyFromArray([
+            'font' => ['bold' => true, 'size' => 11],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'BDD7EE']],
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN],
+                'bottom' => ['borderStyle' => Border::BORDER_DOUBLE],
+            ],
+        ]);
+        $sheet->getStyle("D{$grandTotalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+
+        // Number Formatting for numeric columns (E:L)
+        if ($grandTotalRow >= 5) {
+            $sheet->getStyle("E5:L{$grandTotalRow}")->getNumberFormat()->setFormatCode('#,##0;(#,##0);"-"');
+        }
+
         // Auto column width
-        foreach (range('A', 'I') as $col) {
+        foreach (range('A', 'M') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
@@ -460,15 +575,5 @@ class AccountingReportService
         $writer->save($tempPath);
 
         return $tempPath;
-    }
-
-    protected function styleHeaderRow($sheet, string $range): void
-    {
-        $sheet->getStyle($range)->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
-            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E293B']],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER],
-            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
-        ]);
     }
 }

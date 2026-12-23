@@ -18,7 +18,7 @@ export default function ProductFormModal({ isOpen, onClose, product, categories 
     const [form, setForm] = useState({
         name: '',
         sku: '',
-        category: 'ATK',
+        category: categories[0] || 'Alat Tulis Kantor',
         unit: 'pcs',
         reference_price: 0,
         reference_cost: 0,
@@ -49,7 +49,7 @@ export default function ProductFormModal({ isOpen, onClose, product, categories 
             setForm({
                 name: '',
                 sku: '',
-                category: 'ATK',
+                category: categories[0] || 'Alat Tulis Kantor',
                 unit: 'pcs',
                 reference_price: 0,
                 reference_cost: 0,
@@ -212,6 +212,7 @@ export default function ProductFormModal({ isOpen, onClose, product, categories 
                                         </option>
                                     ))}
                                 </select>
+                                {errors.category && <p className="text-xs text-rose-400 mt-1">{errors.category}</p>}
                             </div>
 
                             <div>

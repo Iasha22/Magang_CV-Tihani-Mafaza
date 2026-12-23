@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ProductCategory;
 use App\Models\Customer;
 use App\Models\ImportLog;
 use App\Models\Order;
@@ -270,6 +271,7 @@ class SiplahParserService
 
         $parsedRows = [];
         $dataRows = array_slice($rawRows, $headerIndex + 1);
+        $currentSchool = null;
 
         foreach ($dataRows as $i => $row) {
             // Check if row has data
@@ -277,17 +279,44 @@ class SiplahParserService
                 continue;
             }
 
+            $rowText = strtolower(implode(' ', array_filter(array_map('strval', $row))));
+            // Skip subtotal or grand total rows
+            if (str_contains($rowText, 'grand total') || str_starts_with(trim($rowText), 'total ') || str_contains($rowText, 'total ')) {
+                continue;
+            }
+
             $orderDateVal = $this->getColumnValue($row, $headerMap, ['tgl pesanan', 'tgl pesan', 'tanggal pesanan', 'tanggal', 'order date']);
             $disbursementDateVal = $this->getColumnValue($row, $headerMap, ['tanggal penerusan dana', 'tgl penerusan dana', 'penerusan dana', 'tgl pencairan', 'tanggal pencairan', 'tgl cair', 'disbursement date']);
-            $description = $this->getColumnValue($row, $headerMap, ['uraian', 'uraian barang', 'nama barang', 'deskripsi', 'item', 'produk']);
+            $description = $this->getColumnValue($row, $headerMap, ['uraian', 'uraian barang', 'nama barang', 'deskripsi', 'item', 'produk', 'uraian transaksi']);
             $school = $this->getColumnValue($row, $headerMap, ['nama sekolah', 'sekolah', 'customer', 'instansi']);
             $city = $this->getColumnValue($row, $headerMap, ['kota tujuan', 'kota', 'kabupaten', 'alamat']);
-            $category = $this->getColumnValue($row, $headerMap, ['kategori', 'category']);
+            $category = $this->getColumnValue($row, $headerMap, ['kategori', 'category', 'keterangan']);
             $siplahId = $this->getColumnValue($row, $headerMap, ['nomor pesanan', 'no pesanan', 'id pesanan', 'order id', 'no']);
             $statusVal = $this->getColumnValue($row, $headerMap, ['status', 'status pesanan']);
             $invoiceVal = $this->getColumnValue($row, $headerMap, ['nomor invoice', 'no invoice', 'invoice']);
 
             $bruto = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['nilai pesanan', 'bruto', 'harga jual', 'total', 'jumlah dibayarkan']));
+
+            // Detect School Header row in grouped Rekap format (where school name is in description/school column, and bruto is 0)
+            if ($bruto <= 0) {
+                $candidateSchool = trim((string) ($school ?: $description));
+                if (! empty($candidateSchool) && ! is_numeric($candidateSchool) && strlen($candidateSchool) > 3) {
+                    $currentSchool = $candidateSchool;
+                }
+
+                continue;
+            }
+
+            if (empty($school) && ! empty($currentSchool)) {
+                $school = $currentSchool;
+            } elseif (! empty($school)) {
+                $currentSchool = $school;
+            }
+
+            if (! empty($description)) {
+                // Strip leading index number if formatted like "1 SPJ SIPLah ..."
+                $description = preg_replace('/^\d+\s+/', '', trim((string) $description));
+            }
             $belanjaModal = $this->parseNumeric($this->getColumnValue($row, $headerMap, ['belanja modal', 'modal', 'hpp', 'biaya modal', 'harga modal']));
 
             $hasPpnCol = $this->hasColumn($headerMap, ['ppn']);
@@ -441,41 +470,11 @@ class SiplahParserService
 
     protected function detectCategory(?string $description): string
     {
-        if (empty($description)) {
-            return 'ATK';
-        }
-
-        $desc = strtolower($description);
-        if (str_contains($desc, 'buku') || str_contains($desc, 'modul') || str_contains($desc, 'kamus')) {
-            return 'Buku';
-        }
-        if (str_contains($desc, 'laptop') || str_contains($desc, 'pc') || str_contains($desc, 'komputer') || str_contains($desc, 'proyektor') || str_contains($desc, 'printer')) {
-            return 'Elektronik';
-        }
-        if (str_contains($desc, 'meja') || str_contains($desc, 'kursi') || str_contains($desc, 'lemari') || str_contains($desc, 'papan tulis')) {
-            return 'Furniture';
-        }
-
-        return 'ATK';
+        return ProductCategory::normalize($description);
     }
 
     protected function normalizeCategory(?string $category): string
     {
-        if (empty($category)) {
-            return 'ATK';
-        }
-
-        $cat = strtolower(trim($category));
-        if (str_contains($cat, 'buku')) {
-            return 'Buku';
-        }
-        if (str_contains($cat, 'elektronik') || str_contains($cat, 'komputer')) {
-            return 'Elektronik';
-        }
-        if (str_contains($cat, 'furniture') || str_contains($cat, 'mebel')) {
-            return 'Furniture';
-        }
-
-        return 'ATK';
+        return ProductCategory::normalize($category);
     }
 }

@@ -41,7 +41,7 @@ class SiplahAccountingTest extends TestCase
         $this->get('/reports/margin')->assertStatus(200);
         $this->get('/reports/cash-flow')->assertStatus(200);
         $this->get('/reports/tax')->assertStatus(200);
-        $this->get('/reconciliation')->assertStatus(200);
+        $this->get('/reconciliation')->assertStatus(404);
     }
 
     public function test_siplah_template_download(): void

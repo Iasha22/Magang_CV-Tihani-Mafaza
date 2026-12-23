@@ -28,8 +28,13 @@ class ProductStockSeeder extends Seeder
 
         // Generate SVG images for each product if not present
         $sampleImages = [
-            'ATK' => $this->generateSvg('ATK', '#6366F1', 'Kertas & Tinta SIPLah'),
+            'Alat Tulis Kantor' => $this->generateSvg('ATK', '#6366F1', 'Kertas & Tinta SIPLah'),
             'Elektronik' => $this->generateSvg('Elektronik', '#0EA5E9', 'Perangkat Lab & Multimedia'),
+            'Komputer & Laptop' => $this->generateSvg('Komputer', '#3B82F6', 'Laptop & PC Laboratorium'),
+            'Rumah Tangga' => $this->generateSvg('Mebel', '#F59E0B', 'Mebel Kelas & Kantor'),
+            'Banpem Sarana Keterampilan Menulis' => $this->generateSvg('Buku', '#10B981', 'Buku & Literasi'),
+            'Alat Peraga Sekolah' => $this->generateSvg('Peraga', '#EC4899', 'Alat Peraga Edukatif'),
+            'ATK' => $this->generateSvg('ATK', '#6366F1', 'Kertas & Tinta SIPLah'),
             'Furniture' => $this->generateSvg('Furniture', '#F59E0B', 'Mebel Kelas & Kantor'),
             'Buku' => $this->generateSvg('Buku', '#10B981', 'Buku Kurikulum Merdeka'),
         ];

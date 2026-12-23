@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ProductCategory;
 use App\Models\AuditTrail;
 use App\Models\Product;
 use App\Models\ProductImage;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -87,7 +89,7 @@ class ProductController extends Controller
             'average_margin_percentage' => round($avgMargin, 1),
         ];
 
-        $categories = ['ATK', 'Elektronik', 'Furniture', 'Buku', 'Lainnya'];
+        $categories = ProductCategory::values();
 
         return Inertia::render('Products/Index', [
             'products' => $products,
@@ -105,7 +107,7 @@ class ProductController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sku' => ['nullable', 'string', 'max:50', 'unique:products,sku'],
-            'category' => ['required', 'string', 'in:ATK,Elektronik,Furniture,Buku,Lainnya'],
+            'category' => ['required', 'string', Rule::in(ProductCategory::values())],
             'unit' => ['required', 'string', 'max:30'],
             'reference_price' => ['required', 'numeric', 'min:0'],
             'reference_cost' => ['required', 'numeric', 'min:0'],
@@ -120,13 +122,8 @@ class ProductController extends Controller
             // Auto generate SKU if not provided
             $sku = $validated['sku'] ?? null;
             if (empty($sku)) {
-                $prefix = match ($validated['category']) {
-                    'ATK' => 'ATK',
-                    'Elektronik' => 'ELK',
-                    'Furniture' => 'FRN',
-                    'Buku' => 'BKU',
-                    default => 'PRD',
-                };
+                $categoryEnum = ProductCategory::tryFrom($validated['category']);
+                $prefix = $categoryEnum ? $categoryEnum->skuPrefix() : 'PRD';
                 $count = Product::where('category', $validated['category'])->count() + 1;
                 $sku = sprintf('%s-%03d', $prefix, $count);
             }
@@ -216,7 +213,7 @@ class ProductController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sku' => ['nullable', 'string', 'max:50', 'unique:products,sku,'.$product->id],
-            'category' => ['required', 'string', 'in:ATK,Elektronik,Furniture,Buku,Lainnya'],
+            'category' => ['required', 'string', Rule::in(ProductCategory::values())],
             'unit' => ['required', 'string', 'max:30'],
             'reference_price' => ['required', 'numeric', 'min:0'],
             'reference_cost' => ['required', 'numeric', 'min:0'],
@@ -237,6 +234,9 @@ class ProductController extends Controller
                 'description' => $validated['description'] ?? null,
                 'min_stock' => (int) ($validated['min_stock'] ?? $product->min_stock),
             ]);
+
+            // Sinkronkan kategori ke seluruh rincian pesanan yang terkait produk ini
+            $product->orderItems()->update(['category' => $validated['category']]);
 
             // Additional images if uploaded
             if ($request->hasFile('images')) {

@@ -62,7 +62,7 @@ class OrderController extends Controller
             'items' => ['nullable', 'array'],
             'items.*.id' => ['nullable', 'integer'],
             'items.*.product_name' => ['required_with:items', 'string', 'max:255'],
-            'items.*.category' => ['nullable', 'string', 'max:50'],
+            'items.*.category' => ['nullable', 'string', 'max:100'],
             'items.*.qty' => ['required_with:items', 'numeric', 'min:1'],
             'items.*.unit_price' => ['required_with:items', 'numeric', 'min:0'],
             'items.*.cost_price' => ['required_with:items', 'numeric', 'min:0'],
@@ -122,7 +122,7 @@ class OrderController extends Controller
                         if ($existingItem) {
                             $existingItem->update([
                                 'product_name' => $itemData['product_name'],
-                                'category' => $itemData['category'] ?? 'ATK',
+                                'category' => $itemData['category'] ?? 'Alat Tulis Kantor',
                                 'qty' => $qty,
                                 'unit_price' => $unitPrice,
                                 'cost_price' => $costPrice,
@@ -132,13 +132,17 @@ class OrderController extends Controller
                             ]);
                             $keepItemIds[] = $existingItem->id;
 
+                            if ($existingItem->product_id && ! empty($itemData['category'])) {
+                                $existingItem->product?->update(['category' => $itemData['category']]);
+                            }
+
                             continue;
                         }
                     }
 
                     $newItem = $order->items()->create([
                         'product_name' => $itemData['product_name'],
-                        'category' => $itemData['category'] ?? 'ATK',
+                        'category' => $itemData['category'] ?? 'Alat Tulis Kantor',
                         'qty' => $qty,
                         'unit_price' => $unitPrice,
                         'cost_price' => $costPrice,

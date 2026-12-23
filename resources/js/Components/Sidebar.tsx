@@ -8,7 +8,6 @@ import {
     TrendingUp,
     Receipt,
     Wallet,
-    Scale,
     PieChart,
     LogOut,
     Building2,
@@ -43,12 +42,6 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
                 { name: 'Laporan Margin / HPP', href: '/reports/margin', icon: PieChart },
                 { name: 'Laporan Arus Kas', href: '/reports/cash-flow', icon: Wallet },
                 { name: 'Laporan Perpajakan', href: '/reports/tax', icon: Receipt },
-            ],
-        },
-        {
-            group: 'Pemeriksaan & Kontrol',
-            items: [
-                { name: 'Rekonsiliasi Bank', href: '/reconciliation', icon: Scale },
             ],
         },
     ];

@@ -7,7 +7,6 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\PaymentDisbursement;
 use App\Models\Product;
-use App\Models\ReconciliationLog;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\TaxCalculationService;
@@ -55,22 +54,22 @@ class DatabaseSeeder extends Seeder
 
         // 3. Data Master Produk & Kategori
         $products = [
-            // ATK
-            ['sku' => 'ATK-001', 'name' => 'Kertas HVS A4 75gr Sinar Dunia (Box)', 'category' => 'ATK', 'unit' => 'box', 'reference_price' => 245000, 'reference_cost' => 195000],
-            ['sku' => 'ATK-002', 'name' => 'Tinta Botol Printer Epson 003 (Black, Cyan, Magenta, Yellow)', 'category' => 'ATK', 'unit' => 'set', 'reference_price' => 380000, 'reference_cost' => 310000],
-            ['sku' => 'ATK-003', 'name' => 'Paket ATK Administrasi Sekolah & Spidol Boardmarker', 'category' => 'ATK', 'unit' => 'paket', 'reference_price' => 1500000, 'reference_cost' => 1150000],
-            // Elektronik
-            ['sku' => 'ELK-001', 'name' => 'Laptop Chromebook Acer C733 untuk Laboratorium Komputer', 'category' => 'Elektronik', 'unit' => 'unit', 'reference_price' => 5800000, 'reference_cost' => 4950000],
-            ['sku' => 'ELK-002', 'name' => 'Proyektor Epson EB-E500 + Layar Tripod 70 inch', 'category' => 'Elektronik', 'unit' => 'unit', 'reference_price' => 6400000, 'reference_cost' => 5350000],
-            ['sku' => 'ELK-003', 'name' => 'Printer Multifungsi Epson EcoTank L3210 (Print/Scan/Copy)', 'category' => 'Elektronik', 'unit' => 'unit', 'reference_price' => 2750000, 'reference_cost' => 2300000],
-            // Furniture
-            ['sku' => 'FRN-001', 'name' => 'Set Meja Kursi Siswa Kayu Jati Rangka Besi (10 Set)', 'category' => 'Furniture', 'unit' => 'paket', 'reference_price' => 8500000, 'reference_cost' => 6800000],
-            ['sku' => 'FRN-002', 'name' => 'Lemari Arsip Kantor Sekolah 2 Pintu Kaca', 'category' => 'Furniture', 'unit' => 'unit', 'reference_price' => 2600000, 'reference_cost' => 2050000],
-            ['sku' => 'FRN-003', 'name' => 'Papan Tulis Whiteboard Magnetik 120 x 240 cm + Stand', 'category' => 'Furniture', 'unit' => 'unit', 'reference_price' => 1350000, 'reference_cost' => 1050000],
-            // Buku
-            ['sku' => 'BKU-001', 'name' => 'Buku Siswa & Guru Kurikulum Merdeka Fase A/B SD', 'category' => 'Buku', 'unit' => 'paket', 'reference_price' => 4750000, 'reference_cost' => 3800000],
-            ['sku' => 'BKU-002', 'name' => 'Paket Pengayaan Perpustakaan Sekolah & Literasi Siswa', 'category' => 'Buku', 'unit' => 'paket', 'reference_price' => 7200000, 'reference_cost' => 5600000],
-            ['sku' => 'BKU-003', 'name' => 'Kamus Lengkap Bahasa Indonesia & Kamus Basa Sunda Sekolah', 'category' => 'Buku', 'unit' => 'paket', 'reference_price' => 1850000, 'reference_cost' => 1400000],
+            // Alat Tulis Kantor
+            ['sku' => 'ATK-001', 'name' => 'Kertas HVS A4 75gr Sinar Dunia (Box)', 'category' => 'Alat Tulis Kantor', 'unit' => 'box', 'reference_price' => 245000, 'reference_cost' => 195000],
+            ['sku' => 'ATK-002', 'name' => 'Tinta Botol Printer Epson 003 (Black, Cyan, Magenta, Yellow)', 'category' => 'Alat Tulis Kantor', 'unit' => 'set', 'reference_price' => 380000, 'reference_cost' => 310000],
+            ['sku' => 'ATK-003', 'name' => 'Paket ATK Administrasi Sekolah & Spidol Boardmarker', 'category' => 'Alat Tulis Kantor', 'unit' => 'paket', 'reference_price' => 1500000, 'reference_cost' => 1150000],
+            // Komputer & Laptop / Elektronik
+            ['sku' => 'KMP-001', 'name' => 'Laptop Chromebook Acer C733 untuk Laboratorium Komputer', 'category' => 'Komputer & Laptop', 'unit' => 'unit', 'reference_price' => 5800000, 'reference_cost' => 4950000],
+            ['sku' => 'ELK-001', 'name' => 'Proyektor Epson EB-E500 + Layar Tripod 70 inch', 'category' => 'Elektronik', 'unit' => 'unit', 'reference_price' => 6400000, 'reference_cost' => 5350000],
+            ['sku' => 'ELK-002', 'name' => 'Printer Multifungsi Epson EcoTank L3210 (Print/Scan/Copy)', 'category' => 'Elektronik', 'unit' => 'unit', 'reference_price' => 2750000, 'reference_cost' => 2300000],
+            // Rumah Tangga
+            ['sku' => 'RMT-001', 'name' => 'Set Meja Kursi Siswa Kayu Jati Rangka Besi (10 Set)', 'category' => 'Rumah Tangga', 'unit' => 'paket', 'reference_price' => 8500000, 'reference_cost' => 6800000],
+            ['sku' => 'RMT-002', 'name' => 'Lemari Arsip Kantor Sekolah 2 Pintu Kaca', 'category' => 'Rumah Tangga', 'unit' => 'unit', 'reference_price' => 2600000, 'reference_cost' => 2050000],
+            ['sku' => 'RMT-003', 'name' => 'Papan Tulis Whiteboard Magnetik 120 x 240 cm + Stand', 'category' => 'Rumah Tangga', 'unit' => 'unit', 'reference_price' => 1350000, 'reference_cost' => 1050000],
+            // Banpem Sarana Keterampilan Menulis & Alat Peraga
+            ['sku' => 'BPM-001', 'name' => 'Buku Siswa & Guru Kurikulum Merdeka Fase A/B SD', 'category' => 'Banpem Sarana Keterampilan Menulis', 'unit' => 'paket', 'reference_price' => 4750000, 'reference_cost' => 3800000],
+            ['sku' => 'BPM-002', 'name' => 'Paket Pengayaan Perpustakaan Sekolah & Literasi Siswa', 'category' => 'Banpem Sarana Keterampilan Menulis', 'unit' => 'paket', 'reference_price' => 7200000, 'reference_cost' => 5600000],
+            ['sku' => 'APS-001', 'name' => 'Kit Alat Peraga IPA Sains & Torso Anatomi Tubuh Manusia', 'category' => 'Alat Peraga Sekolah', 'unit' => 'paket', 'reference_price' => 1850000, 'reference_cost' => 1400000],
         ];
 
         $productModels = [];
@@ -287,16 +286,6 @@ class DatabaseSeeder extends Seeder
                     'reference_number' => 'CAIR-'.$orderIdStr,
                     'status' => 'cair',
                     'notes' => 'Pencairan dana BOS langsung ke rekening perusahaan',
-                ]);
-
-                ReconciliationLog::create([
-                    'sync_date' => Carbon::parse($so['disbursement_date']),
-                    'siplah_order_id' => $orderIdStr,
-                    'expected_amount' => $netDisbursement,
-                    'actual_amount' => $netDisbursement,
-                    'difference' => 0.0,
-                    'status' => 'matched',
-                    'notes' => 'Otomatis cocok dengan pencairan rekening bank',
                 ]);
             }
         }

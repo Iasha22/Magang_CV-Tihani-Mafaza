@@ -15,7 +15,7 @@ import {
     Search,
 } from 'lucide-react';
 import { router } from '@inertiajs/react';
-import { Order, Customer } from '@/types';
+import { Order, Customer, PRODUCT_CATEGORIES } from '@/types';
 import ReportEditModal from '@/Components/ReportEditModal';
 import OrderDetailModal from '@/Components/OrderDetailModal';
 
@@ -152,10 +152,11 @@ export default function MarginReport({ reportData, customers = [], filters }: Ma
                             className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white focus:outline-none focus:border-indigo-500"
                         >
                             <option value="">Semua Kategori</option>
-                            <option value="ATK">ATK</option>
-                            <option value="Elektronik">Elektronik</option>
-                            <option value="Furniture">Furniture</option>
-                            <option value="Buku">Buku</option>
+                            {PRODUCT_CATEGORIES.map((cat) => (
+                                <option key={cat} value={cat}>
+                                    {cat}
+                                </option>
+                            ))}
                         </select>
                     </div>
 
@@ -378,6 +379,9 @@ export default function MarginReport({ reportData, customers = [], filters }: Ma
                 onClose={() => setEditingOrder(null)}
                 order={editingOrder}
                 customers={customers}
+                onUpdated={() => {
+                    setEditingOrder(null);
+                }}
             />
 
             <OrderDetailModal

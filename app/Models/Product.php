@@ -14,6 +14,24 @@ class Product extends Model
 {
     use HasFactory;
 
+    public const CATEGORIES = [
+        'Alat Peraga Sekolah',
+        'Alat Tulis Kantor',
+        'Aplikasi Pembelajaran Digital',
+        'Dapur',
+        'Elektronik',
+        'Film & Musik',
+        'Handphone & Tablet',
+        'Kamera',
+        'Kesehatan',
+        'Komputer & Laptop',
+        'Makanan & Minuman',
+        'Olahraga',
+        'Pertukangan',
+        'Rumah Tangga',
+        'Banpem Sarana Keterampilan Menulis',
+    ];
+
     protected $fillable = [
         'sku',
         'name',

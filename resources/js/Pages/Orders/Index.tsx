@@ -449,6 +449,9 @@ export default function Orders({ orders, customers, filters }: OrdersProps) {
                 onClose={() => setEditingOrder(null)}
                 order={editingOrder}
                 customers={customers}
+                onUpdated={() => {
+                    setEditingOrder(null);
+                }}
             />
 
             <OrderDetailModal
